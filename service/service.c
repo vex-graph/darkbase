@@ -80,7 +80,7 @@ struct HeadlessService {
     HeadlessSecretStoreFn store;
     HeadlessSecretLoadFn load;
     HeadlessSecretRemoveFn remove;
-    ;;WHAT("fn")
+    ;;WHAT(any)
     any context;
     bool started;
     bool adminAuthenticated;
