@@ -79,7 +79,8 @@ typedef enum PageKind {
  * bool sealed  - the seal field is valid
  * bool dirty   - the caller has changed bytes since the last seal
  */
-typedef struct Page {
+;;CLASSNAME("Page")
+CLASS(Page) {
     u8 *bytes;
     u32 size;
     u32 id;
@@ -88,7 +89,16 @@ typedef struct Page {
     i32 lastCode;
     bool sealed;
     bool dirty;
-} Page;
+};
+
+static inline Page Page_null()
+{
+    Page out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
 
 /** Is this a legal page size for a store to choose? */
 bool Page_sizeValid(u32 size);
@@ -98,56 +108,56 @@ bool Page_sizeValid(u32 size);
  * `size` bytes without changing them or admitting their header. Null on refusal.
  * The caller retains the full live buffer and externally serializes all access.
  */
-Page *Page_0();
-Page *Page_2(u8 *bytes, u32 size);
+Page Page_0();
+Page Page_2(u8 *bytes, u32 size);
 #define Page(...) CONSTRUCTOR_DISPATCH(Page, __VA_ARGS__)
 #define Page_zero() Page_0()
 
 fn Page_free(Page *self);
 
 /** Start a page in place: zero it, write its header, clear the payload. Unsealed. */
-PageCode Page_format(Page *self, u32 id, u32 kind);
+PageCode Page_format(Page self, u32 id, u32 kind);
 /** Reuse a page: same id, new kind, payload cleared, unsealed. */
-PageCode Page_reset(Page *self, u32 kind);
+PageCode Page_reset(Page self, u32 kind);
 /**
  * Append payload bytes. Refuses with PAGE_FULL when they do not fit, and in that
  * case appends NOTHING, there is no partial append.
  */
-PageCode Page_append(Page *self, const u8 *src, u32 length);
+PageCode Page_append(Page self, const u8 *src, u32 length);
 /** Store the seal. A sealed page is immutable until it is reset. */
-PageCode Page_seal(Page *self);
+PageCode Page_seal(Page self);
 /**
  * Cold byte verification, independent of cached id/kind/used/sealed/dirty. INVALID
  * for illegal binding size, magic, stored size, used, kind or nonzero reserved
  * words; BAD_SEAL for a checksum mismatch. Never mutates bytes or cached state.
  */
-PageCode Page_verify(const Page *self);
+PageCode Page_verify(Page self);
 /**
  * Cold admission of existing bytes: verify first, then adopt stored id/kind/used,
  * set sealed=true, dirty=false and lastCode=PAGE_OK. On refusal return the code
  * without changing ANY cached state (including lastCode) or bytes. Caller checks
  * the admitted ID against the expected file location before using the payload.
  */
-PageCode Page_load(Page *self);
+PageCode Page_load(Page self);
 
-PageCode    Page_code(const Page *self);
-u8    *Page_payload(Page *self); /** borrowed, Page_used bytes i64 */
-const u8 *Page_payloadOf(const Page *self);
-u32    Page_used(const Page *self);
-u32    Page_capacity(const Page *self); /** size minus the header */
-u32    Page_freeSpace(const Page *self);
-u32    Page_id(const Page *self);
-u32    Page_kind(const Page *self);
-u32    Page_size(const Page *self);
-u32    Page_sealValue(const Page *self); /** 0 while unsealed */
-bool        Page_isSealed(const Page *self);
-bool        Page_isDirty(const Page *self);
-fn        Page_markClean(Page *self); /** the caller flushed it */
+PageCode    Page_code(Page self);
+u8    *Page_payload(Page self); /** borrowed, Page_used bytes i64 */
+const u8 *Page_payloadOf(Page self);
+u32    Page_used(Page self);
+u32    Page_capacity(Page self); /** size minus the header */
+u32    Page_freeSpace(Page self);
+u32    Page_id(Page self);
+u32    Page_kind(Page self);
+u32    Page_size(Page self);
+u32    Page_sealValue(Page self); /** 0 while unsealed */
+bool        Page_isSealed(Page self);
+bool        Page_isDirty(Page self);
+fn        Page_markClean(Page self); /** the caller flushed it */
 
 string Page_codeName(PageCode code);
 string Page_kindName(u32 kind);
 
-bool Page_toString(const Page *self, utf8 *dest, bytes capacity, bool *outTruncated);
-bool Page_toStringStruct(const Page *self, utf8 *dest, bytes capacity, bool *outTruncated);
+bool Page_toString(Page self, utf8 *dest, bytes capacity, bool *outTruncated);
+bool Page_toStringStruct(Page self, utf8 *dest, bytes capacity, bool *outTruncated);
 
 #endif

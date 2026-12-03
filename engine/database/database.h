@@ -56,19 +56,29 @@ typedef enum DatabaseCode {
     DATABASE_CORRUPT = 6,
 } DatabaseCode;
 
-typedef struct Store Store;
+#include "store/store.h"
 
 #define VEX_DB_MAGIC "VEXDB01"
 #define VEX_DB_VERSION 1u
 #define VEX_DB_HEADER_BYTES 64u
 #define VEX_DB_TRAILER_BYTES 4u
 
-typedef struct Database {
-    ChunkedList *entities;
+;;CLASSNAME("Database")
+CLASS(Database) {
+    ChunkedList entities;
     u32 chunkBytes;
     i32 lastCode;
     utf8 lastError[DB_ERROR_MESSAGE_MAX];
-} Database;
+};
+
+static inline Database Database_null()
+{
+    Database out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
 
 /**
  * Private entity slot record owned by Database.
@@ -87,11 +97,11 @@ typedef struct DbEntity {
     u32 owned;
     u32 pad;
     Struct *schema;
-    ChunkedList *rows;
+    ChunkedList rows;
     utf8 indexField[DB_ENTITY_NAME_BYTES];
     u32 indexOffset;
     u32 indexDirty;
-    ChunkedList *indexRecords;
+    ChunkedList indexRecords;
 } DbEntity;
 
 /**
@@ -130,8 +140,8 @@ typedef struct DbFieldSpan {
  */
 typedef struct DbLoadStage {
     DbEntity *entity;
-    ChunkedList *rows;
-    ChunkedList *indexRecords;
+    ChunkedList rows;
+    ChunkedList indexRecords;
     utf8 indexField[DB_ENTITY_NAME_BYTES];
     u32 indexOffset;
 } DbLoadStage;
@@ -252,8 +262,8 @@ _Static_assert(sizeof(DatabaseStoreIndexRecord) == 8u,
  * --- Constructors ---
  * _0() uses the default leaf budget; _1(chunkBytes) overrides it. Arena-allocated.
  */
-Database *Database_0();
-Database *Database_1(u32 chunkBytes);
+Database Database_0();
+Database Database_1(u32 chunkBytes);
 #define Database(...) CONSTRUCTOR_DISPATCH(Database, __VA_ARGS__)
 /**
  * Release an arena-allocated Database and every per-entity row list. Rows are
@@ -261,44 +271,44 @@ Database *Database_1(u32 chunkBytes);
  */
 fn Database_free(Database *self);
 
-u64 Database_kind(const Database *self);
-bool Database_check(const Database *self, u64 typeId);
+u64 Database_kind(Database self);
+bool Database_check(Database self, u64 typeId);
 
 /**
  * --- Core functions ---
  * Register a Struct as an entity. Returns its index, or -1 on a null/illegal
  * schema or a duplicate name. The schema is borrowed for the Database's life.
  */
-i32 Database_define(Database *self, Struct *schema);
+i32 Database_define(Database self, Struct *schema);
 /** Register index for a folded name, or -1 when absent/invalid (null-safe). */
-i32 Database_entityIndex(const Database *self, string entity);
+i32 Database_entityIndex(Database self, string entity);
 /** Live entity count. */
-u32 Database_entityCount(const Database *self);
+u32 Database_entityCount(Database self);
 /** The borrowed schema for an entity, or null (null-safe). */
-Struct *Database_schema(const Database *self, string entity);
+Struct *Database_schema(Database self, string entity);
 
 /** Bind a caller-owned live row to an entity. Returns the row index, or -1. */
-i32 Database_insert(Database *self, string entity, any row);
+i32 Database_insert(Database self, string entity, any row);
 /**
  * Copy one exact schema-stride row into Database ownership. An entity is either
  * entirely borrowed (Database_insert) or owned (loaded / insertOwned); rows do
  * not mix ownership modes. Returns the row index, or -1 without mutation.
  */
-i32 Database_insertOwned(Database *self, string entity, const_any rowBytes,
+i32 Database_insertOwned(Database self, string entity, const_any rowBytes,
                              bytes rowBytesLength);
 /** The row pointer at an index, or null (null-safe). */
-any Database_row(const Database *self, string entity, u32 index);
+any Database_row(Database self, string entity, u32 index);
 /** Live rows bound to an entity (0 when absent). */
-u32 Database_count(const Database *self, string entity);
+u32 Database_count(Database self, string entity);
 /** A fresh dest-last cursor over an entity's rows, or null when absent. */
-DatabaseResult *Database_select(Database *self, string entity);
+DatabaseResult Database_select(Database self, string entity);
 /**
  * Cold raw-byte equality predicate over one reflected Field. The Field must
  * have a nonzero in-row size and a range contained in Struct.size. Result owns
  * its pointer-list container but borrows the matching row values; free it before
  * Database. Equal values use exact byte equality, not numeric conversion.
  */
-DatabaseResult *Database_queryEqual(Database *self, string entity,
+DatabaseResult Database_queryEqual(Database self, string entity,
                                     string field, const_any value,
                                     bytes valueLength);
 /**
@@ -309,7 +319,7 @@ DatabaseResult *Database_queryEqual(Database *self, string entity,
  * Database_indexBuild) and otherwise scans the row list; both return the same
  * matches, though the indexed path yields them in key order.
  */
-DatabaseResult *Database_queryInt32Range(Database *self, string entity,
+DatabaseResult Database_queryInt32Range(Database self, string entity,
                                          string field, i32 minimum,
                                          i32 maximum);
 
@@ -323,7 +333,7 @@ DatabaseResult *Database_queryInt32Range(Database *self, string entity,
  * Result code is DATABASE_OK, DATABASE_ABSENT (unknown entity or field) or
  * DATABASE_INVALID (null/malformed/ambiguous/out-of-row).
  */
-DatabaseFieldSpan Database_fieldSpan(const Database *self, string entity,
+DatabaseFieldSpan Database_fieldSpan(Database self, string entity,
                                      string field);
 
 /**
@@ -337,9 +347,9 @@ DatabaseFieldSpan Database_fieldSpan(const Database *self, string entity,
  * persisted, and a load drops them while the definition survives for the next
  * query. Returns a DATABASE_* code.
  */
-i32 Database_indexBuild(Database *self, string entity, string field);
+i32 Database_indexBuild(Database self, string entity, string field);
 /** True when the entity declares an index for that field (records may be stale). */
-bool Database_indexed(const Database *self, string entity, string field);
+bool Database_indexed(Database self, string entity, string field);
 
 /**
  * --- Persistence (M2, .vexdb) ---
@@ -350,8 +360,8 @@ bool Database_indexed(const Database *self, string entity, string field);
  * Returns a DATABASE_* code. Flat native-endian row Bytes; big-endian is out of
  * scope for this slice.
  */
-i32 Database_save(Database *self, string path);
-i32 Database_load(Database *self, string path);
+i32 Database_save(Database self, string path);
+i32 Database_load(Database self, string path);
 /**
  * Page-store persistence is a separate v1 path; it does not replace the legacy
  * flat snapshot API. Caller owns Store and supplies the same reflected schemas
@@ -359,23 +369,23 @@ i32 Database_load(Database *self, string path);
  * a failed pre-publication save leaves the prior image readable. Rows and schema
  * metadata are copied into page-owned bytes; live Database rows are unchanged.
  */
-i32 Database_saveStore(Database *self, Store *store);
-i32 Database_loadStore(Database *self, Store *store);
+i32 Database_saveStore(Database self, Store store);
+i32 Database_loadStore(Database self, Store store);
 /**
  * Read one committed catalog record by zero-based position. The returned value
  * owns no storage and remains valid independently of Store lifetime. Invalid or
  * corrupt catalogs return a non-OK code; out-of-range indices report ABSENT.
  */
-DatabaseCatalogEntry Database_storeCatalogEntry(Store *store, u32 index);
+DatabaseCatalogEntry Database_storeCatalogEntry(Store store, u32 index);
 
 /** --- Diagnostics --- */
-i32 Database_errorCode(const Database *self);
+i32 Database_errorCode(Database self);
 /** Bounded copy of the last error message (dest-last); returns length or -1. */
-i32 Database_lastError(const Database *self, utf8 *out, bytes outCap);
+i32 Database_lastError(Database self, utf8 *out, bytes outCap);
 /** Static text for a DATABASE_* code (never null). */
 string Database_errorText(i32 code);
 
-fn Database_toString(const Database *self, utf8 *dest, bytes cap, bool *outTruncated);
-fn Database_toStringStruct(const Database *self, utf8 *dest, bytes cap, bool *outTruncated);
+fn Database_toString(Database self, utf8 *dest, bytes cap, bool *outTruncated);
+fn Database_toStringStruct(Database self, utf8 *dest, bytes cap, bool *outTruncated);
 
 #endif

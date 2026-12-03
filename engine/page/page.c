@@ -58,45 +58,45 @@
  *
  * FUNCTION REGISTRY (exports)
  *   Constructors / lifecycle:
- *     Page *Page_0()
- *     Page *Page_2(u8 *bytes, u32 size)
+ *     Page Page_0()
+ *     Page Page_2(u8 *bytes, u32 size)
  *     fn Page_free(Page *self)
  *     bool Page_sizeValid(u32 size)
  *   Writing / admission:
- *     PageCode Page_format(Page *self, u32 id, u32 kind)
- *     PageCode Page_reset(Page *self, u32 kind)
- *     PageCode Page_append(Page *self, const u8 *src, u32 length)
- *     PageCode Page_seal(Page *self)
- *     PageCode Page_verify(const Page *self)
- *     PageCode Page_load(Page *self)
+ *     PageCode Page_format(Page self, u32 id, u32 kind)
+ *     PageCode Page_reset(Page self, u32 kind)
+ *     PageCode Page_append(Page self, const u8 *src, u32 length)
+ *     PageCode Page_seal(Page self)
+ *     PageCode Page_verify(Page self)
+ *     PageCode Page_load(Page self)
  *   Accessors:
- *     PageCode Page_code(const Page *self)
- *     u8 *Page_payload(Page *self)
- *     const u8 *Page_payloadOf(const Page *self)
- *     u32 Page_used(const Page *self)
- *     u32 Page_capacity(const Page *self)
- *     u32 Page_freeSpace(const Page *self)
- *     u32 Page_id(const Page *self)
- *     u32 Page_kind(const Page *self)
- *     u32 Page_size(const Page *self)
- *     u32 Page_sealValue(const Page *self)
- *     bool Page_isSealed(const Page *self)
- *     bool Page_isDirty(const Page *self)
- *     fn Page_markClean(Page *self)
+ *     PageCode Page_code(Page self)
+ *     u8 *Page_payload(Page self)
+ *     const u8 *Page_payloadOf(Page self)
+ *     u32 Page_used(Page self)
+ *     u32 Page_capacity(Page self)
+ *     u32 Page_freeSpace(Page self)
+ *     u32 Page_id(Page self)
+ *     u32 Page_kind(Page self)
+ *     u32 Page_size(Page self)
+ *     u32 Page_sealValue(Page self)
+ *     bool Page_isSealed(Page self)
+ *     bool Page_isDirty(Page self)
+ *     fn Page_markClean(Page self)
  *   Naming / projections:
  *     string Page_codeName(PageCode code)
  *     string Page_kindName(u32 kind)
- *     bool Page_toString(const Page *self, utf8 *dest, bytes capacity,
+ *     bool Page_toString(Page self, utf8 *dest, bytes capacity,
  *                        bool *outTruncated)
- *     bool Page_toStringStruct(const Page *self, utf8 *dest, bytes capacity,
+ *     bool Page_toStringStruct(Page self, utf8 *dest, bytes capacity,
  *                              bool *outTruncated)
  * PRIVATE HELPERS
  *   static fn putU32(u8 *out, u32 value), memory-order encoder
  *   static u32 getU32(const u8 *in), memory-order decoder
- *   static u8 *payloadBytes(const Page *self), borrowed payload area
- *   static u32 computeSeal(const Page *self, u32 used), bounded CRC
- *   static fn writeHeader(Page *self), initialize an unsealed header
- *   static Page *allocPage(), allocate only the Page owner
+ *   static u8 *payloadBytes(Page self), borrowed payload area
+ *   static u32 computeSeal(Page self, u32 used), bounded CRC
+ *   static fn writeHeader(Page self), initialize an unsealed header
+ *   static Page allocPage(), allocate only the Page owner
  *   static bool writeNull(utf8 *dest, bytes capacity, bool *outTruncated)
  *    , bounded null-owner projection
  * CONTRACT: null storage, an illegal size, a bad argument, an overflowing append, a
@@ -128,76 +128,88 @@ bool Page_sizeValid(u32 size) {
 }
 
 ;;GETTER
-static inline u8 *Page_bytes(const Page *self)
+static inline u8 *Page_bytes(Page self)
 {
-    return (*self).bytes;
+    PageData *d = self.pointer;
+    return (*d).bytes;
 }
 ;;SETTER
-static inline fn Page_setBytes(Page *self, u8 *bytes)
+static inline fn Page_setBytes(Page self, u8 *bytes)
 {
-    (*self).bytes = bytes;
+    PageData *d = self.pointer;
+    (*d).bytes = bytes;
 }
 ;;SETTER
-static inline fn Page_setSize(Page *self, u32 size)
+static inline fn Page_setSize(Page self, u32 size)
 {
-    (*self).size = size;
+    PageData *d = self.pointer;
+    (*d).size = size;
 }
 ;;SETTER
-static inline fn Page_setId(Page *self, u32 id)
+static inline fn Page_setId(Page self, u32 id)
 {
-    (*self).id = id;
+    PageData *d = self.pointer;
+    (*d).id = id;
 }
 ;;SETTER
-static inline fn Page_setKind(Page *self, u32 kind)
+static inline fn Page_setKind(Page self, u32 kind)
 {
-    (*self).kind = kind;
+    PageData *d = self.pointer;
+    (*d).kind = kind;
 }
 ;;SETTER
-static inline fn Page_setUsed(Page *self, u32 used)
+static inline fn Page_setUsed(Page self, u32 used)
 {
-    (*self).used = used;
+    PageData *d = self.pointer;
+    (*d).used = used;
 }
 ;;GETTER
-static inline u32 Page_lastCode(const Page *self)
+static inline u32 Page_lastCode(Page self)
 {
-    return (*self).lastCode;
+    PageData *d = self.pointer;
+    return (*d).lastCode;
 }
 ;;SETTER
-static inline fn Page_setLastCode(Page *self, u32 code)
+static inline fn Page_setLastCode(Page self, u32 code)
 {
-    (*self).lastCode = code;
+    PageData *d = self.pointer;
+    (*d).lastCode = code;
 }
 ;;GETTER
-static inline bool Page_sealed(const Page *self)
+static inline bool Page_sealed(Page self)
 {
-    return (*self).sealed;
+    PageData *d = self.pointer;
+    return (*d).sealed;
 }
 ;;SETTER
-static inline fn Page_setSealed(Page *self, bool sealed)
+static inline fn Page_setSealed(Page self, bool sealed)
 {
-    (*self).sealed = sealed;
+    PageData *d = self.pointer;
+    (*d).sealed = sealed;
 }
 ;;GETTER
-static inline bool Page_dirty(const Page *self)
+static inline bool Page_dirty(Page self)
 {
-    return (*self).dirty;
+    PageData *d = self.pointer;
+    return (*d).dirty;
 }
 ;;SETTER
-static inline fn Page_setDirty(Page *self, bool dirty)
+static inline fn Page_setDirty(Page self, bool dirty)
 {
-    (*self).dirty = dirty;
+    PageData *d = self.pointer;
+    (*d).dirty = dirty;
 }
 
-static u8 *payloadBytes(const Page *self) {
+static u8 *payloadBytes(Page self) {
     return Page_bytes(self) + PAGE_HEADER_BYTES;
 }
 
-static u32 computeSeal(const Page *self, u32 used) {
+static u32 computeSeal(Page self, u32 used) {
     u32 crc = Crc32_update(CRC32_SEED, Page_bytes(self), PAGE_SEAL_OFFSET);
     return Crc32_finalize(Crc32_update(crc, payloadBytes(self), used));
 }
 
-static fn writeHeader(Page *self) {
+static fn writeHeader(Page self) {
     u8 *b = Page_bytes(self);
     putU32(b + 0u, PAGE_MAGIC);
     putU32(b + 4u, Page_id(self));
@@ -210,41 +222,48 @@ static fn writeHeader(Page *self) {
 }
 
 ;;CONSTRUCTOR
-static Page *allocPage() {
-    Page *self = (Page*) Memory_alloc(TYPE_DB_PAGE_SINGLETON, Darkbase_arena(), sizeof(Page));
-    if (self == nullptr) {
+static Page allocPage() {
+    PageData *d = (PageData*) MemoryArena_alloc(Darkbase_arena(), TYPE_DB_PAGE_SINGLETON, sizeof(PageData));
+    if (d == nullptr) {
         THROW("Page: allocation refused");
-        return nullptr;
+        return Page_null();
     }
-    memset(self, 0, sizeof(*self));
+    memset(d, 0, sizeof(*d));
+    Page self = Page_null();
+    self.id = TYPE_DB_PAGE_SINGLETON;
+    self.pointer = d;
     return self;
 }
 
-Page *Page_0()
+Page Page_0()
 {
     return allocPage();
 }
 
-Page *Page_2(u8 *bytes, u32 size) {
+Page Page_2(u8 *bytes, u32 size) {
     if (bytes == nullptr || !Page_sizeValid(size)) {
         THROW("Page_2: null storage or an illegal page size");
-        return nullptr;
+        return Page_null();
     }
-    Page *self = allocPage();
-    if (self == nullptr)
-        return nullptr;
+    Page self = allocPage();
+    if (!self.pointer || self.pointer == FREED)
+        return Page_null();
     Page_setBytes(self, bytes);
     Page_setSize(self, size);
     return self;
 }
 
 fn Page_free(Page *self) {
-    if (self != nullptr)
-        Memory_free(self);
+    if (!self)
+        return;
+    Page h = *self;
+    if (!h.pointer || h.pointer == FREED)
+        return;
+    (discard) Object_free(*self);
 }
 
-PageCode Page_format(Page *self, u32 id, u32 kind) {
-    if (self == nullptr || Page_bytes(self) == nullptr) {
+PageCode Page_format(Page self, u32 id, u32 kind) {
+    if (!self.pointer || self.pointer == FREED || Page_bytes(self) == nullptr) {
         THROW("Page_format: no storage is bound");
         return PAGE_INVALID;
     }
@@ -264,16 +283,16 @@ PageCode Page_format(Page *self, u32 id, u32 kind) {
     return PAGE_OK;
 }
 
-PageCode Page_reset(Page *self, u32 kind) {
-    if (self == nullptr || Page_bytes(self) == nullptr) {
+PageCode Page_reset(Page self, u32 kind) {
+    if (!self.pointer || self.pointer == FREED || Page_bytes(self) == nullptr) {
         THROW("Page_reset: no storage is bound");
         return PAGE_INVALID;
     }
     return Page_format(self, Page_id(self), kind);
 }
 
-PageCode Page_append(Page *self, const u8 *src, u32 length) {
-    if (self == nullptr || Page_bytes(self) == nullptr) {
+PageCode Page_append(Page self, const u8 *src, u32 length) {
+    if (!self.pointer || self.pointer == FREED || Page_bytes(self) == nullptr) {
         THROW("Page_append: no storage is bound");
         return PAGE_INVALID;
     }
@@ -304,8 +323,8 @@ PageCode Page_append(Page *self, const u8 *src, u32 length) {
     return PAGE_OK;
 }
 
-PageCode Page_seal(Page *self) {
-    if (self == nullptr || Page_bytes(self) == nullptr) {
+PageCode Page_seal(Page self) {
+    if (!self.pointer || self.pointer == FREED || Page_bytes(self) == nullptr) {
         THROW("Page_seal: no storage is bound");
         return PAGE_INVALID;
     }
@@ -316,10 +335,10 @@ PageCode Page_seal(Page *self) {
     return PAGE_OK;
 }
 
-PageCode Page_verify(const Page *self) {
-    u32 size = self == nullptr ? 0u : Page_size(self);
-    const u8 *bytes = self == nullptr ? nullptr : Page_bytes(self);
-    if (self == nullptr || bytes == nullptr || !Page_sizeValid(size)) {
+PageCode Page_verify(Page self) {
+    u32 size = (!self.pointer || self.pointer == FREED) ? 0u : Page_size(self);
+    const u8 *bytes = (!self.pointer || self.pointer == FREED) ? nullptr : Page_bytes(self);
+    if (!self.pointer || self.pointer == FREED || bytes == nullptr || !Page_sizeValid(size)) {
         THROW("Page_verify: no storage is bound");
         return PAGE_INVALID;
     }
@@ -349,7 +368,7 @@ PageCode Page_verify(const Page *self) {
     return PAGE_OK;
 }
 
-PageCode Page_load(Page *self) {
+PageCode Page_load(Page self) {
     PageCode code = Page_verify(self);
     if (code != PAGE_OK)
         return code;
@@ -363,56 +382,60 @@ PageCode Page_load(Page *self) {
     return PAGE_OK;
 }
 
-PageCode Page_code(const Page *self)
+PageCode Page_code(Page self)
 {
-    return self == nullptr ? PAGE_INVALID : (PageCode) Page_lastCode(self);
+    return (!self.pointer || self.pointer == FREED) ? PAGE_INVALID : (PageCode) Page_lastCode(self);
 }
-u8 *Page_payload(Page *self)
+u8 *Page_payload(Page self)
 {
-    return self == nullptr || Page_bytes(self) == nullptr ? nullptr : payloadBytes(self);
+    return (!self.pointer || self.pointer == FREED) || Page_bytes(self) == nullptr ? nullptr : payloadBytes(self);
 }
-const u8 *Page_payloadOf(const Page *self)
+const u8 *Page_payloadOf(Page self)
 {
-    return self == nullptr || Page_bytes(self) == nullptr ? nullptr : payloadBytes(self);
+    return (!self.pointer || self.pointer == FREED) || Page_bytes(self) == nullptr ? nullptr : payloadBytes(self);
 }
-u32 Page_used(const Page *self)
+u32 Page_used(Page self)
 {
-    return self == nullptr ? 0u : (*self).used;
+    PageData *d = self.pointer;
+    return (!d || d == FREED) ? 0u : (*d).used;
 }
-u32 Page_capacity(const Page *self)
+u32 Page_capacity(Page self)
 {
-    return self == nullptr ? 0u : Page_size(self) - PAGE_HEADER_BYTES;
+    return (!self.pointer || self.pointer == FREED) ? 0u : Page_size(self) - PAGE_HEADER_BYTES;
 }
-u32 Page_freeSpace(const Page *self)
+u32 Page_freeSpace(Page self)
 {
-    return self == nullptr ? 0u : Page_capacity(self) - Page_used(self);
+    return (!self.pointer || self.pointer == FREED) ? 0u : Page_capacity(self) - Page_used(self);
 }
-u32 Page_id(const Page *self)
+u32 Page_id(Page self)
 {
-    return self == nullptr ? 0u : (*self).id;
+    PageData *d = self.pointer;
+    return (!d || d == FREED) ? 0u : (*d).id;
 }
-u32 Page_kind(const Page *self)
+u32 Page_kind(Page self)
 {
-    return self == nullptr ? 0u : (*self).kind;
+    PageData *d = self.pointer;
+    return (!d || d == FREED) ? 0u : (*d).kind;
 }
-u32 Page_size(const Page *self)
+u32 Page_size(Page self)
 {
-    return self == nullptr ? 0u : (*self).size;
+    PageData *d = self.pointer;
+    return (!d || d == FREED) ? 0u : (*d).size;
 }
-u32 Page_sealValue(const Page *self) {
-    return self == nullptr || Page_bytes(self) == nullptr ? 0u : getU32(Page_bytes(self) + PAGE_SEAL_OFFSET);
+u32 Page_sealValue(Page self) {
+    return (!self.pointer || self.pointer == FREED) || Page_bytes(self) == nullptr ? 0u : getU32(Page_bytes(self) + PAGE_SEAL_OFFSET);
 }
-bool Page_isSealed(const Page *self)
+bool Page_isSealed(Page self)
 {
-    return self != nullptr && Page_sealed(self);
+    return (self.pointer && self.pointer != FREED) && Page_sealed(self);
 }
-bool Page_isDirty(const Page *self)
+bool Page_isDirty(Page self)
 {
-    return self != nullptr && Page_dirty(self);
+    return (self.pointer && self.pointer != FREED) && Page_dirty(self);
 }
-fn Page_markClean(Page *self)
+fn Page_markClean(Page self)
 {
-    if (self != nullptr)
+    if ((self.pointer && self.pointer != FREED))
         Page_setDirty(self, false);
 }
 
@@ -453,14 +476,14 @@ static bool writeNull(utf8 *dest, bytes capacity, bool *outTruncated) {
     return !cut;
 }
 
-bool Page_toString(const Page *self, utf8 *dest, bytes capacity, bool *outTruncated) {
+bool Page_toString(Page self, utf8 *dest, bytes capacity, bool *outTruncated) {
     if (dest == nullptr || capacity == 0u) {
         if (outTruncated != nullptr)
             *outTruncated = true;
         return false;
     }
 
-    if (self == nullptr)
+    if (!self.pointer || self.pointer == FREED)
         return writeNull(dest, capacity, outTruncated);
     i32 written = snprintf(dest, capacity, "Page(id=%u, kind=%s, used=%u/%u, sealed=%d)",
                            Page_id(self), Page_kindName(Page_kind(self)), Page_used(self),
@@ -471,14 +494,14 @@ bool Page_toString(const Page *self, utf8 *dest, bytes capacity, bool *outTrunca
     return !cut;
 }
 
-bool Page_toStringStruct(const Page *self, utf8 *dest, bytes capacity, bool *outTruncated) {
+bool Page_toStringStruct(Page self, utf8 *dest, bytes capacity, bool *outTruncated) {
     if (dest == nullptr || capacity == 0u) {
         if (outTruncated != nullptr)
             *outTruncated = true;
         return false;
     }
 
-    if (self == nullptr)
+    if (!self.pointer || self.pointer == FREED)
         return writeNull(dest, capacity, outTruncated);
     i32 written = snprintf(dest, capacity,
                            "Page{bytes=%p, size=%u, id=%u, kind=%s, used=%u, lastCode=%s, "

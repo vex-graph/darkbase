@@ -29,8 +29,8 @@
  * CLASS: Store (store/store.c)
  * STRUCT FIELDS (Mirroring store/store.h), declaration order:
  *   ReGrowableMappedFile *mapping, resident reservation owner, dropped last
- *   Wal *wal, embedded redo descriptor in the same physical file
- *   Page *page, detached page builder/validator over scratch
+ *   Wal wal, embedded redo descriptor in the same physical file
+ *   Page page, detached page builder/validator over scratch
  *   u8 *scratch, owned pageSize-byte scratch
  *   u8 *redo, owned STORE_REDO_BYTES + pageSize record
  *   bytes reserved, immutable virtual extent
@@ -47,8 +47,8 @@
  *   StoreCommitObserver observer, optional non-reentrant observer
  *   any observerContext, borrowed observer-owned context
  * FUNCTION REGISTRY (exports):
- *   Store *Store_0(); Store *Store_1(string path);
- *   Store *Store_4(string path, bytes reserved, u32 pageSize,
+ *   Store Store_0(); Store Store_1(string path);
+ *   Store Store_4(string path, bytes reserved, u32 pageSize,
  *                  bytes journalBytes); fn Store_free(Store *self);
  *   StoreCode Store_add(Store*, u32, const u8*, u32, u32*);
  *   StoreCode Store_page_write(Store*, u32, u32, const u8*, u32);
@@ -124,159 +124,188 @@ static inline const u8 *WalRecord_payload(const WalRecord *r)
     return (*r).payload;
 }
 ;;GETTER
-static inline ReGrowableMappedFile *Store_mapping(const Store *self)
+static inline ReGrowableMappedFile *Store_mapping(Store self)
 {
-    return (*self).mapping;
+    StoreData *d = self.pointer;
+    return (*d).mapping;
 }
 ;;GETTER
-static inline ReGrowableMappedFile **Store_mappingMut(Store *self)
+static inline ReGrowableMappedFile **Store_mappingMut(Store self)
 {
-    return &(*self).mapping;
+    StoreData *d = self.pointer;
+    return &(*d).mapping;
 }
 ;;GETTER
-static inline Wal *Store_wal(const Store *self)
+static inline Wal Store_wal(Store self)
 {
-    return (*self).wal;
+    StoreData *d = self.pointer;
+    return (*d).wal;
 }
 ;;SETTER
-static inline fn Store_setWal(Store *self, Wal *wal)
+static inline fn Store_setWal(Store self, Wal wal)
 {
-    (*self).wal = wal;
+    StoreData *d = self.pointer;
+    (*d).wal = wal;
 }
 ;;GETTER
-static inline Page *Store_page(const Store *self)
+static inline Page Store_page(Store self)
 {
-    return (*self).page;
+    StoreData *d = self.pointer;
+    return (*d).page;
 }
 ;;SETTER
-static inline fn Store_setPage(Store *self, Page *page)
+static inline fn Store_setPage(Store self, Page page)
 {
-    (*self).page = page;
+    StoreData *d = self.pointer;
+    (*d).page = page;
 }
 ;;GETTER
-static inline u8 *Store_scratch(const Store *self)
+static inline u8 *Store_scratch(Store self)
 {
-    return (*self).scratch;
+    StoreData *d = self.pointer;
+    return (*d).scratch;
 }
 ;;SETTER
-static inline fn Store_setScratch(Store *self, u8 *scratch)
+static inline fn Store_setScratch(Store self, u8 *scratch)
 {
-    (*self).scratch = scratch;
+    StoreData *d = self.pointer;
+    (*d).scratch = scratch;
 }
 ;;GETTER
-static inline u8 *Store_redo(const Store *self)
+static inline u8 *Store_redo(Store self)
 {
-    return (*self).redo;
+    StoreData *d = self.pointer;
+    return (*d).redo;
 }
 ;;SETTER
-static inline fn Store_setRedo(Store *self, u8 *redo)
+static inline fn Store_setRedo(Store self, u8 *redo)
 {
-    (*self).redo = redo;
+    StoreData *d = self.pointer;
+    (*d).redo = redo;
 }
 ;;SETTER
-static inline fn Store_setReserved(Store *self, bytes reserved)
+static inline fn Store_setReserved(Store self, bytes reserved)
 {
-    (*self).reserved = reserved;
+    StoreData *d = self.pointer;
+    (*d).reserved = reserved;
 }
 ;;SETTER
-static inline fn Store_setJournalBytes(Store *self, bytes journalBytes)
+static inline fn Store_setJournalBytes(Store self, bytes journalBytes)
 {
-    (*self).journalBytes = journalBytes;
+    StoreData *d = self.pointer;
+    (*d).journalBytes = journalBytes;
 }
 ;;GETTER
-static inline bytes Store_dataOffset(const Store *self)
+static inline bytes Store_dataOffset(Store self)
 {
-    return (*self).dataOffset;
+    StoreData *d = self.pointer;
+    return (*d).dataOffset;
 }
 ;;SETTER
-static inline fn Store_setDataOffset(Store *self, bytes dataOffset)
+static inline fn Store_setDataOffset(Store self, bytes dataOffset)
 {
-    (*self).dataOffset = dataOffset;
+    StoreData *d = self.pointer;
+    (*d).dataOffset = dataOffset;
 }
 ;;SETTER
-static inline fn Store_setPageSize(Store *self, u32 pageSize)
+static inline fn Store_setPageSize(Store self, u32 pageSize)
 {
-    (*self).pageSize = pageSize;
+    StoreData *d = self.pointer;
+    (*d).pageSize = pageSize;
 }
 ;;SETTER
-static inline fn Store_setPageCount(Store *self, u32 pageCount)
+static inline fn Store_setPageCount(Store self, u32 pageCount)
 {
-    (*self).pageCount = pageCount;
+    StoreData *d = self.pointer;
+    (*d).pageCount = pageCount;
 }
 ;;SETTER
-static inline fn Store_setFreeHead(Store *self, u32 freeHead)
+static inline fn Store_setFreeHead(Store self, u32 freeHead)
 {
-    (*self).freeHead = freeHead;
+    StoreData *d = self.pointer;
+    (*d).freeHead = freeHead;
 }
 ;;SETTER
-static inline fn Store_setSequence(Store *self, u64 sequence)
+static inline fn Store_setSequence(Store self, u64 sequence)
 {
-    (*self).sequence = sequence;
+    StoreData *d = self.pointer;
+    (*d).sequence = sequence;
 }
 ;;GETTER
-static inline u64 Store_refusals(const Store *self)
+static inline u64 Store_refusals(Store self)
 {
-    return (*self).refusals;
+    StoreData *d = self.pointer;
+    return (*d).refusals;
 }
 ;;SETTER
-static inline fn Store_setRefusals(Store *self, u64 refusals)
+static inline fn Store_setRefusals(Store self, u64 refusals)
 {
-    (*self).refusals = refusals;
+    StoreData *d = self.pointer;
+    (*d).refusals = refusals;
 }
 ;;SETTER
-static inline fn Store_setCode(Store *self, StoreCode code)
+static inline fn Store_setCode(Store self, StoreCode code)
 {
-    (*self).code = code;
+    StoreData *d = self.pointer;
+    (*d).code = code;
 }
 ;;GETTER
-static inline bool Store_open(const Store *self)
+static inline bool Store_open(Store self)
 {
-    return (*self).open;
+    StoreData *d = self.pointer;
+    return (*d).open;
 }
 ;;SETTER
-static inline fn Store_setOpen(Store *self, bool open)
+static inline fn Store_setOpen(Store self, bool open)
 {
-    (*self).open = open;
+    StoreData *d = self.pointer;
+    (*d).open = open;
 }
 ;;GETTER
-static inline bool Store_blocked(const Store *self)
+static inline bool Store_blocked(Store self)
 {
-    return (*self).blocked;
+    StoreData *d = self.pointer;
+    return (*d).blocked;
 }
 ;;SETTER
-static inline fn Store_setBlocked(Store *self, bool blocked)
+static inline fn Store_setBlocked(Store self, bool blocked)
 {
-    (*self).blocked = blocked;
+    StoreData *d = self.pointer;
+    (*d).blocked = blocked;
 }
 ;;GETTER
-static inline StoreCommitObserver Store_observer(const Store *self)
+static inline StoreCommitObserver Store_observer(Store self)
 {
-    return (*self).observer;
+    StoreData *d = self.pointer;
+    return (*d).observer;
 }
 ;;SETTER
-static inline fn Store_setObserver(Store *self, StoreCommitObserver obs)
+static inline fn Store_setObserver(Store self, StoreCommitObserver obs)
 {
-    (*self).observer = obs;
+    StoreData *d = self.pointer;
+    (*d).observer = obs;
 }
 ;;GETTER
-static inline any Store_observerContext(const Store *self)
+static inline any Store_observerContext(Store self)
 {
-    return (*self).observerContext;
+    StoreData *d = self.pointer;
+    return (*d).observerContext;
 }
 ;;SETTER
-static inline fn Store_setObserverContext(Store *self, any ctx)
+static inline fn Store_setObserverContext(Store self, any ctx)
 {
-    (*self).observerContext = ctx;
+    StoreData *d = self.pointer;
+    (*d).observerContext = ctx;
 }
 
-static StoreCode reject(Store *self, StoreCode code, string why) {
-    if (self != nullptr)
+static StoreCode reject(Store self, StoreCode code, string why) {
+    if (self.pointer && self.pointer != FREED)
         Store_setCode(self, code);
     THROW("Store: %s", why);
     return code;
 }
 
-static StoreCode full(Store *self, bytes request, bytes bound) {
+static StoreCode full(Store self, bytes request, bytes bound) {
     u64 ref = Store_refusals(self);
     if (ref == 0u)
         THROW("Store exhausted: request %zu bytes, bound %zu bytes", request, bound);
@@ -286,8 +315,8 @@ static StoreCode full(Store *self, bytes request, bytes bound) {
     return STORE_FULL;
 }
 
-static bool admit(Store *self) {
-    if (self == nullptr || !Store_open(self)) {
+static bool admit(Store self) {
+    if (!self.pointer || self.pointer == FREED || !Store_open(self)) {
         reject(self, STORE_CLOSED, "owner is closed");
         return false;
     }
@@ -305,50 +334,60 @@ static bool geometry(bytes reserved, u32 size, bytes journal) {
            (reserved - journal - size) / size <= UINT32_MAX;
 }
 
-Store *Store_0() {
-    Store *self = (Store*) Memory_alloc(TYPE_DB_STORE_SINGLETON, Darkbase_arena(), sizeof(Store));
-    if (self == nullptr) {
+Store Store_0() {
+    StoreData *d = (StoreData*) MemoryArena_alloc(Darkbase_arena(), TYPE_DB_STORE_SINGLETON, sizeof(StoreData));
+    if (d == nullptr) {
         THROW("Store: owner allocation refused");
-        return nullptr;
+        return Store_null();
     }
-    memset(self, 0, sizeof(*self));
+    memset(d, 0, sizeof(*d));
+    Store self = Store_null();
+    self.id = TYPE_DB_STORE_SINGLETON;
+    self.pointer = d;
     return self;
 }
 
 fn Store_free(Store *self) {
-    if (self == nullptr)
+    if (!self)
         return;
-    Wal_free(Store_wal(self));
-    Page_free(Store_page(self));
-    u8 *scratch = Store_scratch(self);
+    Store h = *self;
+    if (!h.pointer || h.pointer == FREED)
+        return;
+    Wal wal = Store_wal(h);
+    if (wal.pointer && wal.pointer != FREED)
+        Wal_free(&wal);
+    Page page = Store_page(h);
+    if (page.pointer && page.pointer != FREED)
+        Page_free(&page);
+    u8 *scratch = Store_scratch(h);
     if (scratch != nullptr)
-        Memory_free(scratch);
-    u8 *redo = Store_redo(self);
+        (discard) MemoryArena_free(Darkbase_arena(), scratch);
+    u8 *redo = Store_redo(h);
     if (redo != nullptr)
-        Memory_free(redo);
-    re_gmap_drop(Store_mapping(self));
-    Memory_free(self);
+        (discard) MemoryArena_free(Darkbase_arena(), redo);
+    re_gmap_drop(Store_mapping(h));
+    (discard) Object_free(*self);
 }
 
 ;;CONSTRUCTOR
-static bool buffers(Store *self) {
+static bool buffers(Store self) {
     u32 pageSize = Store_pageSize(self);
-    u8 *scratch = (u8*) Memory_alloc(0u, Darkbase_arena(), pageSize);
-    u8 *redo = (u8*) Memory_alloc(0u, Darkbase_arena(), STORE_REDO_BYTES + pageSize);
+    u8 *scratch = (u8*) MemoryArena_alloc(Darkbase_arena(), 0u, pageSize);
+    u8 *redo = (u8*) MemoryArena_alloc(Darkbase_arena(), 0u, STORE_REDO_BYTES + pageSize);
     Store_setScratch(self, scratch);
     Store_setRedo(self, redo);
     if (scratch == nullptr || redo == nullptr)
         return false;
-    Page *page = Page_2(scratch, pageSize);
+    Page page = Page_2(scratch, pageSize);
     Store_setPage(self, page);
-    return page != nullptr;
+    return page.pointer != nullptr;
 }
 
-static bytes pageOffset(const Store *self, u32 id) {
+static bytes pageOffset(Store self, u32 id) {
     return Store_dataOffset(self) + (bytes) (id - 1u) * Store_pageSize(self);
 }
 
-static StoreCode loadPage(Store *self, u32 id) {
+static StoreCode loadPage(Store self, u32 id) {
     if (id == 0u || id > Store_pageCount(self))
         return reject(self, STORE_INVALID, "page id outside allocation range");
     bool cut = false;
@@ -356,7 +395,7 @@ static StoreCode loadPage(Store *self, u32 id) {
     if (re_gmap_read(Store_mapping(self), pageOffset(self, id), pageSize,
                      Store_scratch(self), pageSize, &cut) != 0u)
         return reject(self, STORE_IO, "mapped page read failed");
-    Page *page = Store_page(self);
+    Page page = Store_page(self);
     if (Page_load(page) != PAGE_OK) {
         Store_setCode(self, STORE_CORRUPT);
         return STORE_CORRUPT;
@@ -366,7 +405,7 @@ static StoreCode loadPage(Store *self, u32 id) {
     return STORE_OK;
 }
 
-static bool apply(Store *self, const WalRecord *record) {
+static bool apply(Store self, const WalRecord *record) {
     const u8 *p = WalRecord_payload(record);
     u64 seq = Store_sequence(self);
     u64 recSeq = WalRecord_sequence(record);
@@ -383,7 +422,7 @@ static bool apply(Store *self, const WalRecord *record) {
         return false;
     u32 freeHead = Store_freeHead(self);
     u32 pageCount = Store_pageCount(self);
-    Page *page = Store_page(self);
+    Page page = Store_page(self);
     if (op == STORE_ALLOCATE) {
         if (freeHead == 0u) {
             if (pageCount == UINT32_MAX || id != pageCount + 1u || count != id || head != 0u)
@@ -429,17 +468,21 @@ static bool apply(Store *self, const WalRecord *record) {
 
 static bool replay(any context, const WalRecord *record)
 {
-    return apply((Store*) context, record);
+    StoreData *sd = (StoreData*) context;
+    Store s = Store_null();
+    s.id = TYPE_DB_STORE_SINGLETON;
+    s.pointer = sd;
+    return apply(s, record);
 }
 
-Store *Store_4(string path, bytes reserved, u32 pageSize, bytes journalBytes) {
+Store Store_4(string path, bytes reserved, u32 pageSize, bytes journalBytes) {
     if (path == nullptr || path[0] == '\0' || !geometry(reserved, pageSize, journalBytes)) {
-        reject(nullptr, STORE_INVALID, "invalid path or reservation/journal geometry");
-        return nullptr;
+        reject(Store_null(), STORE_INVALID, "invalid path or reservation/journal geometry");
+        return Store_null();
     }
-    Store *self = Store_0();
-    if (self == nullptr)
-        return nullptr;
+    Store self = Store_0();
+    if (!self.pointer || self.pointer == FREED)
+        return Store_null();
     bytes dataOffset = pageSize + journalBytes;
     Store_setReserved(self, reserved);
     Store_setJournalBytes(self, journalBytes);
@@ -454,54 +497,54 @@ Store *Store_4(string path, bytes reserved, u32 pageSize, bytes journalBytes) {
     put64(bootstrap + 16u, reserved);
     put64(bootstrap + 24u, journalBytes);
     put64(bootstrap + 32u, dataOffset);
-    Page *page = Store_page(self);
+    Page page = Store_page(self);
     ReGrowableMappedFile *mapping = Store_mapping(self);
     if (Page_format(page, 0u, PAGE_KIND_CATALOG) != PAGE_OK ||
         Page_append(page, bootstrap, sizeof bootstrap) != PAGE_OK ||
         Page_seal(page) != PAGE_OK ||
         re_gmap_write(mapping, 0u, Store_scratch(self), pageSize) != 0u)
         goto failure;
-    Wal *wal = Wal_3(path, pageSize, journalBytes);
+    Wal wal = Wal_3(path, pageSize, journalBytes);
     Store_setWal(self, wal);
-    if (wal == nullptr || !Wal_isOpen(wal) || Wal_code(wal) != WAL_OK ||
+    if (!wal.pointer || !Wal_isOpen(wal) || Wal_code(wal) != WAL_OK ||
         Wal_sync(wal) != WAL_OK || re_gmap_sync(mapping) != 0u)
         goto failure;
     Store_setOpen(self, true);
     return self;
 failure:
     reject(self, STORE_IO, "creation failed; any new artifact is retained for explicit recovery");
-    Store_free(self);
-    return nullptr;
+    Store_free(&self);
+    return Store_null();
 }
 
-Store *Store_1(string path) {
+Store Store_1(string path) {
     if (path == nullptr || path[0] == '\0') {
-        reject(nullptr, STORE_INVALID, "empty reopen path");
-        return nullptr;
+        reject(Store_null(), STORE_INVALID, "empty reopen path");
+        return Store_null();
     }
     u8 prefix[PAGE_HEADER_BYTES + STORE_BOOTSTRAP_BYTES];
-    File *file = File_open(path, FILE_MODE_READ);
-    if (file == nullptr) {
-        reject(nullptr, STORE_IO, "bootstrap file could not be opened");
-        return nullptr;
+    File file = File_open(path, FILE_MODE_READ);
+    if (!file.pointer || file.pointer == FREED) {
+        reject(Store_null(), STORE_IO, "bootstrap file could not be opened");
+        return Store_null();
     }
     i64 n = File_read(file, prefix, sizeof prefix);
     bool closed = File_close(file);
     if (!closed || n != sizeof prefix || memcmp(prefix + PAGE_HEADER_BYTES, storeMagic, sizeof storeMagic) != 0) {
-        reject(nullptr, STORE_CORRUPT, "bootstrap absent or malformed");
-        return nullptr;
+        reject(Store_null(), STORE_CORRUPT, "bootstrap absent or malformed");
+        return Store_null();
     }
     const u8 *b = prefix + PAGE_HEADER_BYTES;
     u32 size = read32(b + 12u);
     u64 reserved = read64(b + 16u), journal = read64(b + 24u);
     if (reserved > SIZE_MAX || journal > SIZE_MAX || read32(b + 8u) != STORE_FORMAT_VERSION ||
         !geometry((bytes) reserved, size, (bytes) journal) || read64(b + 32u) != size + journal) {
-        reject(nullptr, STORE_CORRUPT, "bootstrap geometry/version rejected");
-        return nullptr;
+        reject(Store_null(), STORE_CORRUPT, "bootstrap geometry/version rejected");
+        return Store_null();
     }
-    Store *self = Store_0();
-    if (self == nullptr)
-        return nullptr;
+    Store self = Store_0();
+    if (!self.pointer || self.pointer == FREED)
+        return Store_null();
     bytes dataOffset = size + (bytes) journal;
     Store_setReserved(self, (bytes) reserved);
     Store_setJournalBytes(self, (bytes) journal);
@@ -517,18 +560,18 @@ Store *Store_1(string path) {
     for (bytes i = 40u; i < STORE_BOOTSTRAP_BYTES; ++i)
         if (scratch[PAGE_HEADER_BYTES + i] != 0u)
             goto failure;
-    Wal *wal = Wal_3(path, size, (bytes) journal);
+    Wal wal = Wal_3(path, size, (bytes) journal);
     Store_setWal(self, wal);
-    if (wal == nullptr || !Wal_isOpen(wal) || Wal_baseSequence(wal) != 0u ||
+    if (!wal.pointer || !Wal_isOpen(wal) || Wal_baseSequence(wal) != 0u ||
         (Wal_code(wal) != WAL_OK && Wal_code(wal) != WAL_TRUNCATED))
         goto failure;
-    WalCode code = Wal_replay(wal, Store_redo(self), STORE_REDO_BYTES + size, replay, self);
+    WalCode code = Wal_replay(wal, Store_redo(self), STORE_REDO_BYTES + size, replay, self.pointer);
     if ((code != WAL_OK && code != WAL_TRUNCATED) || Store_sequence(self) != Wal_sequence(wal) ||
         re_gmap_sync(Store_mapping(self)) != 0u)
         goto failure;
     u32 next = Store_freeHead(self);
     u32 pageCount = Store_pageCount(self);
-    Page *page = Store_page(self);
+    Page page = Store_page(self);
     u32 visits = 0u;
     while (next != 0u) {
         if (++visits > pageCount || loadPage(self, next) != STORE_OK ||
@@ -540,20 +583,20 @@ Store *Store_1(string path) {
     return self;
 failure:
     reject(self, STORE_CORRUPT, "reopen/recovery rejected; no owner admitted");
-    Store_free(self);
-    return nullptr;
+    Store_free(&self);
+    return Store_null();
 }
 
-static fn observe(Store *self, u32 phase) {
+static fn observe(Store self, u32 phase) {
     StoreCommitObserver obs = Store_observer(self);
     if (obs != nullptr)
         obs(Store_observerContext(self), phase);
 }
 
-static StoreCode commit(Store *self, u32 op, u32 id, u32 count, u32 head) {
+static StoreCode commit(Store self, u32 op, u32 id, u32 count, u32 head) {
     u8 *r = Store_redo(self);
     u32 pageSize = Store_pageSize(self);
-    Wal *wal = Store_wal(self);
+    Wal wal = Store_wal(self);
     memset(r, 0, STORE_REDO_BYTES);
     put32(r, STORE_REDO_MAGIC);
     put32(r + 4u, op);
@@ -585,13 +628,13 @@ static StoreCode commit(Store *self, u32 op, u32 id, u32 count, u32 head) {
     return STORE_OK;
 }
 
-static bool build(Store *self, u32 id, u32 kind, const u8 *bytes, u32 length) {
-    Page *page = Store_page(self);
+static bool build(Store self, u32 id, u32 kind, const u8 *bytes, u32 length) {
+    Page page = Store_page(self);
     return Page_format(page, id, kind) == PAGE_OK &&
            Page_append(page, bytes, length) == PAGE_OK && Page_seal(page) == PAGE_OK;
 }
 
-StoreCode Store_add(Store *self, u32 kind, const u8 *bytes, u32 length, u32 *outPageId) {
+StoreCode Store_add(Store self, u32 kind, const u8 *bytes, u32 length, u32 *outPageId) {
     if (!admit(self))
         return Store_code(self);
     u32 pageSize = Store_pageSize(self);
@@ -599,7 +642,7 @@ StoreCode Store_add(Store *self, u32 kind, const u8 *bytes, u32 length, u32 *out
         (bytes == nullptr && length != 0u) || length > pageSize - PAGE_HEADER_BYTES)
         return reject(self, STORE_INVALID, "invalid page append input");
     u32 id = Store_freeHead(self), head = 0u, count = Store_pageCount(self);
-    Page *page = Store_page(self);
+    Page page = Store_page(self);
     if (id != 0u) {
         StoreCode code = loadPage(self, id);
         if (code != STORE_OK)
@@ -623,7 +666,7 @@ StoreCode Store_add(Store *self, u32 kind, const u8 *bytes, u32 length, u32 *out
     return code;
 }
 
-StoreCode Store_page_write(Store *self, u32 id, u32 kind, const u8 *bytes, u32 length) {
+StoreCode Store_page_write(Store self, u32 id, u32 kind, const u8 *bytes, u32 length) {
     if (!admit(self))
         return Store_code(self);
     if (kind == PAGE_KIND_FREE || kind > PAGE_KIND_CATALOG || (bytes == nullptr && length != 0u) ||
@@ -639,7 +682,7 @@ StoreCode Store_page_write(Store *self, u32 id, u32 kind, const u8 *bytes, u32 l
     return commit(self, STORE_REPLACE, id, Store_pageCount(self), Store_freeHead(self));
 }
 
-StoreCode Store_page_release(Store *self, u32 id) {
+StoreCode Store_page_release(Store self, u32 id) {
     if (!admit(self))
         return Store_code(self);
     StoreCode code = loadPage(self, id);
@@ -653,7 +696,7 @@ StoreCode Store_page_release(Store *self, u32 id) {
     return commit(self, STORE_RELEASE, id, Store_pageCount(self), id);
 }
 
-StoreCode Store_page_read(Store *self, u32 id, u8 *dest, bytes capacity,
+StoreCode Store_page_read(Store self, u32 id, u8 *dest, bytes capacity,
                           u32 *outLength, u32 *outKind, bool *outTruncated) {
     if (!admit(self))
         return Store_code(self);
@@ -662,7 +705,7 @@ StoreCode Store_page_read(Store *self, u32 id, u8 *dest, bytes capacity,
     StoreCode code = loadPage(self, id);
     if (code != STORE_OK)
         return code;
-    Page *page = Store_page(self);
+    Page page = Store_page(self);
     if (Page_kind(page) == PAGE_KIND_FREE)
         return reject(self, STORE_INVALID, "page is released");
     u32 length = Page_used(page);
@@ -679,7 +722,7 @@ StoreCode Store_page_read(Store *self, u32 id, u8 *dest, bytes capacity,
     return STORE_OK;
 }
 
-StoreCode Store_sync(Store *self) {
+StoreCode Store_sync(Store self) {
     if (!admit(self))
         return Store_code(self);
     if (re_gmap_sync(Store_mapping(self)) != 0u) {
@@ -690,59 +733,66 @@ StoreCode Store_sync(Store *self) {
     return STORE_OK;
 }
 
-bool Store_isOpen(const Store *self)
+bool Store_isOpen(Store self)
 {
-    return self != nullptr && Store_open(self);
+    return self.pointer && self.pointer != FREED && Store_open(self);
 }
-bool Store_isBlocked(const Store *self)
+bool Store_isBlocked(Store self)
 {
-    return self != nullptr && Store_blocked(self);
+    return self.pointer && self.pointer != FREED && Store_blocked(self);
 }
-StoreCode Store_code(const Store *self)
+StoreCode Store_code(Store self)
 {
-    return self == nullptr ? STORE_CLOSED : (*self).code;
+    StoreData *d = self.pointer;
+    return (!d || d == FREED) ? STORE_CLOSED : (*d).code;
 }
-u32 Store_pageSize(const Store *self)
+u32 Store_pageSize(Store self)
 {
-    return self == nullptr ? 0u : (*self).pageSize;
+    StoreData *d = self.pointer;
+    return (!d || d == FREED) ? 0u : (*d).pageSize;
 }
-u32 Store_pageCount(const Store *self)
+u32 Store_pageCount(Store self)
 {
-    return self == nullptr ? 0u : (*self).pageCount;
+    StoreData *d = self.pointer;
+    return (!d || d == FREED) ? 0u : (*d).pageCount;
 }
-u32 Store_freeHead(const Store *self)
+u32 Store_freeHead(Store self)
 {
-    return self == nullptr ? 0u : (*self).freeHead;
+    StoreData *d = self.pointer;
+    return (!d || d == FREED) ? 0u : (*d).freeHead;
 }
-bytes Store_reserved(const Store *self)
+bytes Store_reserved(Store self)
 {
-    return self == nullptr ? 0u : (*self).reserved;
+    StoreData *d = self.pointer;
+    return (!d || d == FREED) ? 0u : (*d).reserved;
 }
-bytes Store_journalBytes(const Store *self)
+bytes Store_journalBytes(Store self)
 {
-    return self == nullptr ? 0u : (*self).journalBytes;
+    StoreData *d = self.pointer;
+    return (!d || d == FREED) ? 0u : (*d).journalBytes;
 }
-u64 Store_sequence(const Store *self)
+u64 Store_sequence(Store self)
 {
-    return self == nullptr ? 0u : (*self).sequence;
+    StoreData *d = self.pointer;
+    return (!d || d == FREED) ? 0u : (*d).sequence;
 }
-u64 Store_exhaustionCount(const Store *self)
+u64 Store_exhaustionCount(Store self)
 {
-    return self == nullptr ? 0u : Store_refusals(self);
+    return (!self.pointer || self.pointer == FREED) ? 0u : Store_refusals(self);
 }
-fn Store_setCommitObserver(Store *self, StoreCommitObserver observer, any context) {
-    if (self != nullptr) {
+fn Store_setCommitObserver(Store self, StoreCommitObserver observer, any context) {
+    if (self.pointer && self.pointer != FREED) {
         Store_setObserver(self, observer);
         Store_setObserverContext(self, context);
     }
 }
-StoreCommitObserver Store_getCommitObserver(const Store *self)
+StoreCommitObserver Store_getCommitObserver(Store self)
 {
-    return self == nullptr ? nullptr : Store_observer(self);
+    return (!self.pointer || self.pointer == FREED) ? nullptr : Store_observer(self);
 }
-any Store_getObserverContext(const Store *self)
+any Store_getObserverContext(Store self)
 {
-    return self == nullptr ? nullptr : Store_observerContext(self);
+    return (!self.pointer || self.pointer == FREED) ? nullptr : Store_observerContext(self);
 }
 string Store_codeName(StoreCode code) {
     switch (code) {
@@ -758,14 +808,14 @@ string Store_codeName(StoreCode code) {
     }
 }
 
-static bool project(const Store *self, bool structure, utf8 *dest, bytes capacity, bool *outTruncated) {
+static bool project(Store self, bool structure, utf8 *dest, bytes capacity, bool *outTruncated) {
     if (dest == nullptr || capacity == 0u) {
         if (outTruncated != nullptr)
             *outTruncated = true;
         return false;
     }
     i32 n;
-    if (self == nullptr)
+    if (!self.pointer || self.pointer == FREED)
         n = snprintf(dest, capacity, "nullptr");
     else if (!structure)
         n = snprintf(dest, capacity, "Store(open=%d,pages=%u,sequence=%llu,blocked=%d)",
@@ -775,8 +825,8 @@ static bool project(const Store *self, bool structure, utf8 *dest, bytes capacit
             "Store{mapping=%s,wal=%s,page=%s,scratch=%s,redo=%s,reserved=%zu,journalBytes=%zu,"
             "dataOffset=%zu,pageSize=%u,pageCount=%u,freeHead=%u,sequence=%llu,refusals=%llu,"
             "code=%s,open=%d,blocked=%d,observer=%s,observerContext=redacted}",
-            Store_mapping(self) ? "resident" : "nullptr", Store_wal(self) ? "embedded" : "nullptr",
-            Store_page(self) ? "scratch" : "nullptr", Store_scratch(self) ? "owned" : "nullptr",
+            Store_mapping(self) ? "resident" : "nullptr", Store_wal(self).pointer ? "embedded" : "nullptr",
+            Store_page(self).pointer ? "scratch" : "nullptr", Store_scratch(self) ? "owned" : "nullptr",
             Store_redo(self) ? "owned" : "nullptr", Store_reserved(self), Store_journalBytes(self),
             Store_dataOffset(self), Store_pageSize(self), Store_pageCount(self), Store_freeHead(self),
             (u64) Store_sequence(self), (u64) Store_refusals(self),
@@ -787,9 +837,9 @@ static bool project(const Store *self, bool structure, utf8 *dest, bytes capacit
         *outTruncated = cut;
     return !cut;
 }
-bool Store_toString(const Store *self, utf8 *dest, bytes capacity, bool *outTruncated) {
+bool Store_toString(Store self, utf8 *dest, bytes capacity, bool *outTruncated) {
     return project(self, false, dest, capacity, outTruncated);
 }
-bool Store_toStringStruct(const Store *self, utf8 *dest, bytes capacity, bool *outTruncated) {
+bool Store_toStringStruct(Store self, utf8 *dest, bytes capacity, bool *outTruncated) {
     return project(self, true, dest, capacity, outTruncated);
 }

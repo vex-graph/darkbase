@@ -31,10 +31,11 @@ typedef fn (*StoreCommitObserver)(any context, u32 phase);
 #define STORE_AFTER_PAGE_WRITE 2u
 #define STORE_AFTER_DATA_SYNC 3u
 
-typedef struct Store {
+;;CLASSNAME("Store")
+CLASS(Store) {
     ReGrowableMappedFile *mapping;
-    Wal *wal;
-    Page *page;
+    Wal wal;
+    Page page;
     u8 *scratch;
     u8 *redo;
     bytes reserved;
@@ -50,11 +51,20 @@ typedef struct Store {
     bool blocked;
     StoreCommitObserver observer;
     any observerContext;
-} Store;
+};
 
-Store *Store_0();
-Store *Store_1(string path); /** reopen; geometry comes from verified bootstrap */
-Store *Store_4(string path, bytes reserved, u32 pageSize, bytes journalBytes);
+static inline Store Store_null()
+{
+    Store out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+
+Store Store_0();
+Store Store_1(string path); /** reopen; geometry comes from verified bootstrap */
+Store Store_4(string path, bytes reserved, u32 pageSize, bytes journalBytes);
 #define Store(...) CONSTRUCTOR_DISPATCH(Store, __VA_ARGS__)
 #define Store_zero() Store_0()
 fn Store_free(Store *self); /** no implicit sync or acknowledgement */
@@ -65,31 +75,31 @@ fn Store_free(Store *self); /** no implicit sync or acknowledgement */
  * On pre-log rejection data/state are unchanged. After a possible log write,
  * failure blocks admission; reopen resolves it, and a failed call MAY be replayed.
  */
-StoreCode Store_add(Store *self, u32 kind, const u8 *bytes, u32 length,
+StoreCode Store_add(Store self, u32 kind, const u8 *bytes, u32 length,
                     u32 *outPageId);
-StoreCode Store_page_write(Store *self, u32 pageId, u32 kind,
+StoreCode Store_page_write(Store self, u32 pageId, u32 kind,
                            const u8 *bytes, u32 length);
-StoreCode Store_page_release(Store *self, u32 pageId);
-StoreCode Store_page_read(Store *self, u32 pageId, u8 *dest, bytes capacity,
+StoreCode Store_page_release(Store self, u32 pageId);
+StoreCode Store_page_read(Store self, u32 pageId, u8 *dest, bytes capacity,
                           u32 *outLength, u32 *outKind, bool *outTruncated);
-StoreCode Store_sync(Store *self); /** data sync only; never retires embedded redo */
+StoreCode Store_sync(Store self); /** data sync only; never retires embedded redo */
 
-bool Store_isOpen(const Store *self);
-bool Store_isBlocked(const Store *self);
-StoreCode Store_code(const Store *self);
-u32 Store_pageSize(const Store *self);
-u32 Store_pageCount(const Store *self);
-u32 Store_freeHead(const Store *self);
-bytes Store_reserved(const Store *self);
-bytes Store_journalBytes(const Store *self);
-u64 Store_sequence(const Store *self);
-u64 Store_exhaustionCount(const Store *self);
-fn Store_setCommitObserver(Store *self, StoreCommitObserver observer, any context);
-StoreCommitObserver Store_getCommitObserver(const Store *self);
-any Store_getObserverContext(const Store *self);
+bool Store_isOpen(Store self);
+bool Store_isBlocked(Store self);
+StoreCode Store_code(Store self);
+u32 Store_pageSize(Store self);
+u32 Store_pageCount(Store self);
+u32 Store_freeHead(Store self);
+bytes Store_reserved(Store self);
+bytes Store_journalBytes(Store self);
+u64 Store_sequence(Store self);
+u64 Store_exhaustionCount(Store self);
+fn Store_setCommitObserver(Store self, StoreCommitObserver observer, any context);
+StoreCommitObserver Store_getCommitObserver(Store self);
+any Store_getObserverContext(Store self);
 string Store_codeName(StoreCode code);
-bool Store_toString(const Store *self, utf8 *dest, bytes capacity, bool *outTruncated);
-bool Store_toStringStruct(const Store *self, utf8 *dest, bytes capacity, bool *outTruncated);
+bool Store_toString(Store self, utf8 *dest, bytes capacity, bool *outTruncated);
+bool Store_toStringStruct(Store self, utf8 *dest, bytes capacity, bool *outTruncated);
 
 /**
  * Geometry, owner pointers, counts and sequence are lifecycle-derived, not raw

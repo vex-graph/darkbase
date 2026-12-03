@@ -73,28 +73,28 @@
  *               prefix20 at offset8, payload at28, CRC at28 + payload length.
  *               total record bytes = 32 + payload length; header occupies 24B.
  * FUNCTION REGISTRY (exports)
- *   Constructors: Wal *Wal_0(), Wal *Wal_1(string path)
- *                 Wal *Wal_3(string path, u64 offset, u64 capacity)
+ *   Constructors: Wal Wal_0(), Wal Wal_1(string path)
+ *                 Wal Wal_3(string path, u64 offset, u64 capacity)
  *   Lifecycle:    fn Wal_free(Wal *self)
- *                 bool Wal_isOpen(const Wal *self)
- *                 string Wal_path(const Wal *self)
- *                 WalCode Wal_code(const Wal *self)
- *   Appends:      WalCode Wal_append(Wal *self, u32 op,
+ *                 bool Wal_isOpen(Wal self)
+ *                 string Wal_path(Wal self)
+ *                 WalCode Wal_code(Wal self)
+ *   Appends:      WalCode Wal_append(Wal self, u32 op,
  *                   const u8 *payload, u32 length, u64 *outSequence)
- *   Durability:   WalCode Wal_sync(Wal *self), WalCode Wal_checkpoint(Wal *self)
- *   Recovery:     WalCode Wal_replay(Wal *self, u8 *scratch, bytes scratchCap,
+ *   Durability:   WalCode Wal_sync(Wal self), WalCode Wal_checkpoint(Wal self)
+ *   Recovery:     WalCode Wal_replay(Wal self, u8 *scratch, bytes scratchCap,
  *                   WalVisitFn visit, any context)
- *   Queries:      u64 Wal_sequence(const Wal *self)
- *                 u64 Wal_baseSequence(const Wal *self)
- *                 u32 Wal_count(const Wal *self)
- *                 u32 Wal_recovered(const Wal *self)
- *                 bool Wal_tailTorn(const Wal *self)
+ *   Queries:      u64 Wal_sequence(Wal self)
+ *                 u64 Wal_baseSequence(Wal self)
+ *                 u32 Wal_count(Wal self)
+ *                 u32 Wal_recovered(Wal self)
+ *                 bool Wal_tailTorn(Wal self)
  *                 string Wal_codeName(WalCode code)
- *                 u64 Wal_remaining(const Wal *self)
- *                 u64 Wal_exhaustionCount(const Wal *self)
- *   Projections:  bool Wal_toString(const Wal *self, utf8 *dest, bytes capacity,
+ *                 u64 Wal_remaining(Wal self)
+ *                 u64 Wal_exhaustionCount(Wal self)
+ *   Projections:  bool Wal_toString(Wal self, utf8 *dest, bytes capacity,
  *                   bool *outTruncated)
- *                 bool Wal_toStringStruct(const Wal *self, utf8 *dest,
+ *                 bool Wal_toStringStruct(Wal self, utf8 *dest,
  *                   bytes capacity, bool *outTruncated)
  * PRIVATE HELPERS
  *   putU32/putU64/getU32/getU64   explicit memory-order encoders (the format)
@@ -149,7 +149,7 @@ static u64 getU64(const u8 *in) {
     return value;
 }
 
-static bool readExact(File *file, any dest, bytes length) {
+static bool readExact(File file, any dest, bytes length) {
     u8 *p = (u8*) dest;
     bytes done = 0u;
     while (done < length) {
@@ -161,7 +161,7 @@ static bool readExact(File *file, any dest, bytes length) {
     return true;
 }
 
-static bool writeExact(File *file, const_any src, bytes length) {
+static bool writeExact(File file, const_any src, bytes length) {
     const u8 *p = (const u8*) src;
     bytes done = 0u;
     while (done < length) {
@@ -174,123 +174,146 @@ static bool writeExact(File *file, const_any src, bytes length) {
 }
 
 ;;GETTER
-static inline File *Wal_file(const Wal *self)
+static inline File Wal_file(Wal self)
 {
-    return (File*) (*self).file;
+    WalData *d = self.pointer;
+    return (*d).file;
 }
 ;;SETTER
-static inline fn Wal_setFile(Wal *self, File *file)
+static inline fn Wal_setFile(Wal self, File file)
 {
-    (*self).file = file;
+    WalData *d = self.pointer;
+    (*d).file = file;
 }
 ;;GETTER
-static inline utf8 *Wal_pathMut(Wal *self)
+static inline utf8 *Wal_pathMut(Wal self)
 {
-    return (*self).path;
+    WalData *d = self.pointer;
+    return (*d).path;
 }
 ;;SETTER
-static inline fn Wal_setBaseSequence(Wal *self, u64 v)
+static inline fn Wal_setBaseSequence(Wal self, u64 v)
 {
-    (*self).baseSequence = v;
+    WalData *d = self.pointer;
+    (*d).baseSequence = v;
 }
 ;;SETTER
-static inline fn Wal_setSequence(Wal *self, u64 v)
+static inline fn Wal_setSequence(Wal self, u64 v)
 {
-    (*self).sequence = v;
+    WalData *d = self.pointer;
+    (*d).sequence = v;
 }
 ;;SETTER
-static inline fn Wal_setCount(Wal *self, u32 v)
+static inline fn Wal_setCount(Wal self, u32 v)
 {
-    (*self).count = v;
+    WalData *d = self.pointer;
+    (*d).count = v;
 }
 ;;SETTER
-static inline fn Wal_setRecovered(Wal *self, u32 v)
+static inline fn Wal_setRecovered(Wal self, u32 v)
 {
-    (*self).recovered = v;
+    WalData *d = self.pointer;
+    (*d).recovered = v;
 }
 ;;GETTER
-static inline i32 Wal_lastCode(const Wal *self)
+static inline i32 Wal_lastCode(Wal self)
 {
-    return (*self).lastCode;
+    WalData *d = self.pointer;
+    return (*d).lastCode;
 }
 ;;SETTER
-static inline fn Wal_setLastCode(Wal *self, i32 v)
+static inline fn Wal_setLastCode(Wal self, i32 v)
 {
-    (*self).lastCode = v;
+    WalData *d = self.pointer;
+    (*d).lastCode = v;
 }
 ;;SETTER
-static inline fn Wal_setTailTorn(Wal *self, bool v)
+static inline fn Wal_setTailTorn(Wal self, bool v)
 {
-    (*self).tailTorn = v;
+    WalData *d = self.pointer;
+    (*d).tailTorn = v;
 }
 ;;GETTER
-static inline bool Wal_open(const Wal *self)
+static inline bool Wal_open(Wal self)
 {
-    return (*self).open;
+    WalData *d = self.pointer;
+    return (*d).open;
 }
 ;;SETTER
-static inline fn Wal_setOpen(Wal *self, bool v)
+static inline fn Wal_setOpen(Wal self, bool v)
 {
-    (*self).open = v;
+    WalData *d = self.pointer;
+    (*d).open = v;
 }
 ;;GETTER
-static inline u64 Wal_offset(const Wal *self)
+static inline u64 Wal_offset(Wal self)
 {
-    return (*self).offset;
+    WalData *d = self.pointer;
+    return (*d).offset;
 }
 ;;SETTER
-static inline fn Wal_setOffset(Wal *self, u64 v)
+static inline fn Wal_setOffset(Wal self, u64 v)
 {
-    (*self).offset = v;
+    WalData *d = self.pointer;
+    (*d).offset = v;
 }
 ;;GETTER
-static inline u64 Wal_capacity(const Wal *self)
+static inline u64 Wal_capacity(Wal self)
 {
-    return (*self).capacity;
+    WalData *d = self.pointer;
+    return (*d).capacity;
 }
 ;;SETTER
-static inline fn Wal_setCapacity(Wal *self, u64 v)
+static inline fn Wal_setCapacity(Wal self, u64 v)
 {
-    (*self).capacity = v;
+    WalData *d = self.pointer;
+    (*d).capacity = v;
 }
 ;;GETTER
-static inline u64 Wal_end(const Wal *self)
+static inline u64 Wal_end(Wal self)
 {
-    return (*self).end;
+    WalData *d = self.pointer;
+    return (*d).end;
 }
 ;;SETTER
-static inline fn Wal_setEnd(Wal *self, u64 v)
+static inline fn Wal_setEnd(Wal self, u64 v)
 {
-    (*self).end = v;
+    WalData *d = self.pointer;
+    (*d).end = v;
 }
 ;;SETTER
-static inline fn Wal_setExhaustionCount(Wal *self, u64 v)
+static inline fn Wal_setExhaustionCount(Wal self, u64 v)
 {
-    (*self).exhaustionCount = v;
+    WalData *d = self.pointer;
+    (*d).exhaustionCount = v;
 }
 ;;GETTER
-static inline bool Wal_region(const Wal *self)
+static inline bool Wal_region(Wal self)
 {
-    return (*self).region;
+    WalData *d = self.pointer;
+    return (*d).region;
 }
 ;;SETTER
-static inline fn Wal_setRegion(Wal *self, bool v)
+static inline fn Wal_setRegion(Wal self, bool v)
 {
-    (*self).region = v;
+    WalData *d = self.pointer;
+    (*d).region = v;
 }
 ;;GETTER
-static inline bool Wal_poisoned(const Wal *self)
+static inline bool Wal_poisoned(Wal self)
 {
-    return (*self).poisoned;
+    WalData *d = self.pointer;
+    return (*d).poisoned;
 }
 ;;SETTER
-static inline fn Wal_setPoisoned(Wal *self, bool v)
+static inline fn Wal_setPoisoned(Wal self, bool v)
 {
-    (*self).poisoned = v;
+    WalData *d = self.pointer;
+    (*d).poisoned = v;
 }
 
-static bool syncFile(Wal *self) {
-    File *file = Wal_file(self);
+static bool syncFile(Wal self) {
+    File file = Wal_file(self);
     if (!File_flush(file))
         return false;
 #if defined(VEX_PLATFORM_WINDOWS)
@@ -300,7 +323,7 @@ static bool syncFile(Wal *self) {
 #endif
 }
 
-static fn encodeHeader(const Wal *self, u8 out[WAL_HEADER_BYTES]) {
+static fn encodeHeader(Wal self, u8 out[WAL_HEADER_BYTES]) {
     putU32(&out[0], WAL_MAGIC);
     out[4] = (u8) (Wal_region(self) ? WAL_REGION_VERSION : WAL_VERSION);
     out[5] = 0u;
@@ -311,18 +334,18 @@ static fn encodeHeader(const Wal *self, u8 out[WAL_HEADER_BYTES]) {
     putU32(&out[20], Crc32_of(out, 20u));
 }
 
-static bool writeHeader(Wal *self) {
+static bool writeHeader(Wal self) {
     u8 header[WAL_HEADER_BYTES];
     encodeHeader(self, header);
-    File *file = Wal_file(self);
+    File file = Wal_file(self);
     if (!File_seek(file, (i64) Wal_offset(self)))
         return false;
     return writeExact(file, header, WAL_HEADER_BYTES);
 }
 
-static WalCode scanHeader(Wal *self) {
+static WalCode scanHeader(Wal self) {
     u8 header[WAL_HEADER_BYTES];
-    File *file = Wal_file(self);
+    File file = Wal_file(self);
     if (!File_seek(file, 0))
         return WAL_IO;
     i64 size = File_size(file);
@@ -353,9 +376,9 @@ static WalCode scanHeader(Wal *self) {
  * record. Every complete record is checksum-verified and its sequence must follow
  * the previous one exactly, because a gap means the order cannot be trusted.
  */
-static WalCode scanRecords(Wal *self, u8 *scratch, bytes scratchCap,
+static WalCode scanRecords(Wal self, u8 *scratch, bytes scratchCap,
                            WalVisitFn visit, any context, bool adopt) {
-    File *file = Wal_file(self);
+    File file = Wal_file(self);
     u64 expected = Wal_baseSequence(self);
     u32 seen = 0u;
     u32 delivered = 0u;
@@ -427,9 +450,9 @@ static WalCode scanRecords(Wal *self, u8 *scratch, bytes scratchCap,
     return Wal_tailTorn(self) ? WAL_TRUNCATED : WAL_OK;
 }
 
-static bool regionRead(Wal *self, u64 at, any dest, bytes size) {
+static bool regionRead(Wal self, u64 at, any dest, bytes size) {
     u64 cap = Wal_capacity(self);
-    File *file = Wal_file(self);
+    File file = Wal_file(self);
     return at <= cap && size <= cap - at &&
            File_seek(file, (i64) (Wal_offset(self) + at)) &&
            readExact(file, dest, size);
@@ -446,7 +469,7 @@ static bool zeroBytes(const u8 *data, bytes size) {
  * This walk never publishes its cursor except during initial open. A missing
  * marker is an uncommitted tail, not a redo intent. A present marker requires CRC.
  */
-static WalCode scanRegion(Wal *self, u8 *scratch, bytes cap,
+static WalCode scanRegion(Wal self, u8 *scratch, bytes cap,
                           WalVisitFn visit, any context, bool adopt) {
     u64 at = WAL_HEADER_BYTES;
     u64 expected = Wal_baseSequence(self);
@@ -528,45 +551,51 @@ static WalCode scanRegion(Wal *self, u8 *scratch, bytes cap,
 }
 
 ;;CONSTRUCTOR
-static Wal *allocWal(string path) {
+static Wal allocWal(string path) {
     bytes length = strlen(path);
     if (length == 0u || length >= WAL_PATH_MAX) {
         THROW("Wal: path is empty or too long");
-        return nullptr;
+        return Wal_null();
     }
-    Wal *self = (Wal*) Memory_alloc(TYPE_DB_WAL_SINGLETON, Darkbase_arena(), sizeof(Wal));
-    if (self == nullptr) {
+    WalData *d = (WalData*) MemoryArena_alloc(Darkbase_arena(), TYPE_DB_WAL_SINGLETON, sizeof(WalData));
+    if (d == nullptr) {
         THROW("Wal: allocation refused");
-        return nullptr;
+        return Wal_null();
     }
-    memset(self, 0, sizeof(*self));
+    memset(d, 0, sizeof(*d));
+    Wal self = Wal_null();
+    self.id = TYPE_DB_WAL_SINGLETON;
+    self.pointer = d;
     memcpy(Wal_pathMut(self), path, length + 1u);
     return self;
 }
 
-Wal *Wal_0() {
-    Wal *self = (Wal*) Memory_alloc(TYPE_DB_WAL_SINGLETON, Darkbase_arena(), sizeof(Wal));
-    if (self == nullptr) {
+Wal Wal_0() {
+    WalData *d = (WalData*) MemoryArena_alloc(Darkbase_arena(), TYPE_DB_WAL_SINGLETON, sizeof(WalData));
+    if (d == nullptr) {
         THROW("Wal_0: allocation refused");
-        return nullptr;
+        return Wal_null();
     }
-    memset(self, 0, sizeof(*self));
+    memset(d, 0, sizeof(*d));
+    Wal self = Wal_null();
+    self.id = TYPE_DB_WAL_SINGLETON;
+    self.pointer = d;
     return self;
 }
 
-Wal *Wal_1(string path) {
+Wal Wal_1(string path) {
     if (path == nullptr) {
         THROW("Wal_1: null path");
-        return nullptr;
+        return Wal_null();
     }
-    Wal *self = allocWal(path);
-    if (self == nullptr)
-        return nullptr;
-    File *file = File_open(Wal_path(self), FILE_MODE_READ | FILE_MODE_WRITE | FILE_MODE_CREATE);
-    if (file == nullptr) {
+    Wal self = allocWal(path);
+    if (!self.pointer || self.pointer == FREED)
+        return Wal_null();
+    File file = File_open(Wal_path(self), FILE_MODE_READ | FILE_MODE_WRITE | FILE_MODE_CREATE);
+    if (!file.pointer || file.pointer == FREED) {
         THROW("Wal_1: the log could not be opened");
         Wal_setLastCode(self, WAL_IO);
-        Wal_setFile(self, nullptr);
+        Wal_setFile(self, File_zero());
         return self;
     }
     Wal_setFile(self, file);
@@ -580,24 +609,24 @@ Wal *Wal_1(string path) {
     return self;
 }
 
-Wal *Wal_3(string path, u64 offset, u64 capacity) {
+Wal Wal_3(string path, u64 offset, u64 capacity) {
     if (path == nullptr || capacity < WAL_HEADER_BYTES || offset > INT64_MAX ||
         capacity > (u64) INT64_MAX - offset) {
         THROW("Wal_3: invalid path or region extent");
-        return nullptr;
+        return Wal_null();
     }
-    Wal *self = allocWal(path);
-    if (self == nullptr)
-        return nullptr;
+    Wal self = allocWal(path);
+    if (!self.pointer || self.pointer == FREED)
+        return Wal_null();
     Wal_setRegion(self, true);
     Wal_setOffset(self, offset);
     Wal_setCapacity(self, capacity);
     Wal_setEnd(self, WAL_HEADER_BYTES);
-    File *file = File_open(path, FILE_MODE_READ | FILE_MODE_WRITE);
+    File file = File_open(path, FILE_MODE_READ | FILE_MODE_WRITE);
     Wal_setFile(self, file);
     struct stat status;
     WalCode code = WAL_IO;
-    if (file != nullptr && fstat(fileno(File_handle(file)), &status) == 0 &&
+    if (file.pointer && file.pointer != FREED && fstat(fileno(File_handle(file)), &status) == 0 &&
         S_ISREG(status.st_mode) && status.st_size >= 0 &&
         (u64) status.st_size >= offset + capacity) {
         u8 header[WAL_HEADER_BYTES];
@@ -629,59 +658,69 @@ Wal *Wal_3(string path, u64 offset, u64 capacity) {
 }
 
 fn Wal_free(Wal *self) {
-    if (self == nullptr)
+    if (!self)
         return;
-    File *file = Wal_file(self);
-    if (file != nullptr)
-        File_close(file);
-    Memory_free(self);
+    Wal h = *self;
+    if (!h.pointer || h.pointer == FREED)
+        return;
+    File file = Wal_file(h);
+    if (file.pointer && file.pointer != FREED)
+        (discard) File_close(file);
+    (discard) Object_free(*self);
 }
 
-bool Wal_isOpen(const Wal *self)
+bool Wal_isOpen(Wal self)
 {
-    return self != nullptr && Wal_open(self);
+    return self.pointer && self.pointer != FREED && Wal_open(self);
 }
-string Wal_path(const Wal *self)
+string Wal_path(Wal self)
 {
-    return self == nullptr ? "" : (*self).path;
+    WalData *d = self.pointer;
+    return (!d || d == FREED) ? "" : (*d).path;
 }
-WalCode Wal_code(const Wal *self)
+WalCode Wal_code(Wal self)
 {
-    return self == nullptr ? WAL_INVALID : (WalCode) Wal_lastCode(self);
+    return (!self.pointer || self.pointer == FREED) ? WAL_INVALID : (WalCode) Wal_lastCode(self);
 }
-u64 Wal_sequence(const Wal *self)
+u64 Wal_sequence(Wal self)
 {
-    return self == nullptr ? 0u : (*self).sequence;
+    WalData *d = self.pointer;
+    return (!d || d == FREED) ? 0u : (*d).sequence;
 }
-u64 Wal_baseSequence(const Wal *self)
+u64 Wal_baseSequence(Wal self)
 {
-    return self == nullptr ? 0u : (*self).baseSequence;
+    WalData *d = self.pointer;
+    return (!d || d == FREED) ? 0u : (*d).baseSequence;
 }
-u32 Wal_count(const Wal *self)
+u32 Wal_count(Wal self)
 {
-    return self == nullptr ? 0u : (*self).count;
+    WalData *d = self.pointer;
+    return (!d || d == FREED) ? 0u : (*d).count;
 }
-u32 Wal_recovered(const Wal *self)
+u32 Wal_recovered(Wal self)
 {
-    return self == nullptr ? 0u : (*self).recovered;
+    WalData *d = self.pointer;
+    return (!d || d == FREED) ? 0u : (*d).recovered;
 }
-bool Wal_tailTorn(const Wal *self)
+bool Wal_tailTorn(Wal self)
 {
-    return self != nullptr && (*self).tailTorn;
+    WalData *d = self.pointer;
+    return d && d != FREED && (*d).tailTorn;
 }
-u64 Wal_remaining(const Wal *self) {
-    return self == nullptr || !Wal_open(self) ? 0u :
+u64 Wal_remaining(Wal self) {
+    return (!self.pointer || self.pointer == FREED) || !Wal_open(self) ? 0u :
            (Wal_region(self) ? Wal_capacity(self) - Wal_end(self) : UINT64_MAX);
 }
-u64 Wal_exhaustionCount(const Wal *self) {
-    return self == nullptr ? 0u : (*self).exhaustionCount;
+u64 Wal_exhaustionCount(Wal self) {
+    WalData *d = self.pointer;
+    return (!d || d == FREED) ? 0u : (*d).exhaustionCount;
 }
 
-WalCode Wal_append(Wal *self, u32 op, const u8 *payload, u32 length,
+WalCode Wal_append(Wal self, u32 op, const u8 *payload, u32 length,
                    u64 *outSequence) {
-    if (self == nullptr || !Wal_open(self)) {
+    if ((!self.pointer || self.pointer == FREED) || !Wal_open(self)) {
         THROW("Wal_append: the owner is not open");
-        if (self != nullptr)
+        if (self.pointer && self.pointer != FREED)
             Wal_setLastCode(self, WAL_CLOSED);
         return WAL_CLOSED;
     }
@@ -691,7 +730,7 @@ WalCode Wal_append(Wal *self, u32 op, const u8 *payload, u32 length,
         Wal_setLastCode(self, WAL_INVALID);
         return WAL_INVALID;
     }
-    File *file = Wal_file(self);
+    File file = Wal_file(self);
     u64 curSeq = Wal_sequence(self);
     u32 curCount = Wal_count(self);
     if (Wal_poisoned(self) || curSeq == UINT64_MAX || curCount == UINT32_MAX) {
@@ -770,8 +809,8 @@ WalCode Wal_append(Wal *self, u32 op, const u8 *payload, u32 length,
     return WAL_OK;
 }
 
-WalCode Wal_sync(Wal *self) {
-    if (self == nullptr || !Wal_open(self)) {
+WalCode Wal_sync(Wal self) {
+    if ((!self.pointer || self.pointer == FREED) || !Wal_open(self)) {
         THROW("Wal_sync: the owner is not open");
         return WAL_CLOSED;
     }
@@ -790,11 +829,11 @@ WalCode Wal_sync(Wal *self) {
     return WAL_OK;
 }
 
-WalCode Wal_replay(Wal *self, u8 *scratch, bytes scratchCap,
+WalCode Wal_replay(Wal self, u8 *scratch, bytes scratchCap,
                    WalVisitFn visit, any context) {
-    if (self == nullptr || !Wal_open(self)) {
+    if ((!self.pointer || self.pointer == FREED) || !Wal_open(self)) {
         THROW("Wal_replay: the owner is not open");
-        if (self != nullptr)
+        if (self.pointer && self.pointer != FREED)
             Wal_setLastCode(self, WAL_CLOSED);
         return WAL_CLOSED;
     }
@@ -819,8 +858,8 @@ WalCode Wal_replay(Wal *self, u8 *scratch, bytes scratchCap,
     return code;
 }
 
-WalCode Wal_checkpoint(Wal *self) {
-    if (self == nullptr || !Wal_open(self)) {
+WalCode Wal_checkpoint(Wal self) {
+    if ((!self.pointer || self.pointer == FREED) || !Wal_open(self)) {
         THROW("Wal_checkpoint: the owner is not open");
         return WAL_CLOSED;
     }
@@ -841,7 +880,7 @@ WalCode Wal_checkpoint(Wal *self) {
         Wal_setLastCode(self, WAL_IO);
         return WAL_IO;
     }
-    File *file = Wal_file(self);
+    File file = Wal_file(self);
 #if defined(VEX_PLATFORM_WINDOWS)
     if (_chsize_s(_fileno(File_handle(file)), (i64) WAL_HEADER_BYTES) != 0) {
 #else
@@ -888,17 +927,17 @@ static bool writeNull(utf8 *dest, bytes capacity, bool *outTruncated) {
     return !cut;
 }
 
-bool Wal_toString(const Wal *self, utf8 *dest, bytes capacity, bool *outTruncated) {
+bool Wal_toString(Wal self, utf8 *dest, bytes capacity, bool *outTruncated) {
     if (dest == nullptr || capacity == 0u) {
         if (outTruncated != nullptr)
             *outTruncated = true;
         return false;
     }
 
-    if (self == nullptr)
+    if (!self.pointer || self.pointer == FREED)
         return writeNull(dest, capacity, outTruncated);
     i32 written = snprintf(dest, capacity, "Wal(open=%d, sequence=%llu, count=%u, base=%llu)",
-                           self != nullptr && Wal_open(self) ? 1 : 0,
+                           self.pointer && self.pointer != FREED && Wal_open(self) ? 1 : 0,
                            (u64) Wal_sequence(self), Wal_count(self),
                            (u64) Wal_baseSequence(self));
     bool cut = written < 0 || (bytes) written >= capacity;
@@ -929,14 +968,14 @@ static fn quotePath(string path, utf8 dest[WAL_PATH_MAX * 4u + 3u]) {
     dest[used] = '\0';
 }
 
-bool Wal_toStringStruct(const Wal *self, utf8 *dest, bytes capacity, bool *outTruncated) {
+bool Wal_toStringStruct(Wal self, utf8 *dest, bytes capacity, bool *outTruncated) {
     if (dest == nullptr || capacity == 0u) {
         if (outTruncated != nullptr)
             *outTruncated = true;
         return false;
     }
 
-    if (self == nullptr)
+    if (!self.pointer || self.pointer == FREED)
         return writeNull(dest, capacity, outTruncated);
     utf8 path[WAL_PATH_MAX * 4u + 3u];
     quotePath(Wal_path(self), path);

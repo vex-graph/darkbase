@@ -2,6 +2,7 @@
 #define DARKBASE_WAL_WAL_H
 
 #include "vex.h"
+#include "io/file/file.h"
 
 /**
  * wal/wal.h, the write-ahead log: the reason a crash mid-write is survivable.
@@ -82,8 +83,9 @@ typedef struct WalRecord {
  */
 typedef bool (*WalVisitFn)(any context, const WalRecord *record);
 
-typedef struct Wal {
-    any file;
+;;CLASSNAME("Wal")
+CLASS(Wal) {
+    File file;
     utf8 path[WAL_PATH_MAX];
     u64 baseSequence;
     u64 sequence;
@@ -98,7 +100,16 @@ typedef struct Wal {
     u64 exhaustionCount;
     bool region;
     bool poisoned;
-} Wal;
+};
+
+static inline Wal Wal_null()
+{
+    Wal out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
 
 /**
  * Arity constructors: Wal_0 is a closed owner, Wal_1 creates or opens the log at
@@ -106,8 +117,8 @@ typedef struct Wal {
  * format failures return an owner whose Wal_code reports the refusal. Wal_3 keeps
  * such an owner closed; Wal_1 retains its legacy open-state behavior.
  */
-Wal *Wal_0();
-Wal *Wal_1(string path);
+Wal Wal_0();
+Wal Wal_1(string path);
 /**
  * Existing regular file only; trusted host excludes every alias. No create,
  * resize or checkpoint. Capacity is an explicit finite journal safety bound.
@@ -115,45 +126,45 @@ Wal *Wal_1(string path);
  * must Wal_sync the marker BEFORE applying redo to data pages. IO failure poisons
  * this owner until reopen. An uncommitted tail is ignored and overwritten.
  */
-Wal *Wal_3(string path, u64 offset, u64 capacity);
+Wal Wal_3(string path, u64 offset, u64 capacity);
 #define Wal(...) CONSTRUCTOR_DISPATCH(Wal, __VA_ARGS__)
 #define Wal_zero() Wal_0()
 
 fn        Wal_free(Wal *self);
-bool        Wal_isOpen(const Wal *self);
-string Wal_path(const Wal *self);
-WalCode     Wal_code(const Wal *self);
-u64    Wal_sequence(const Wal *self);
-u64    Wal_baseSequence(const Wal *self);
-u32    Wal_count(const Wal *self);
-u32    Wal_recovered(const Wal *self);
-bool        Wal_tailTorn(const Wal *self);
-u64    Wal_remaining(const Wal *self);
-u64    Wal_exhaustionCount(const Wal *self);
+bool        Wal_isOpen(Wal self);
+string Wal_path(Wal self);
+WalCode     Wal_code(Wal self);
+u64    Wal_sequence(Wal self);
+u64    Wal_baseSequence(Wal self);
+u32    Wal_count(Wal self);
+u32    Wal_recovered(Wal self);
+bool        Wal_tailTorn(Wal self);
+u64    Wal_remaining(Wal self);
+u64    Wal_exhaustionCount(Wal self);
 
 /**
  * Append one intent. Writes the record and does NOT sync: `Wal_sync` is the
  * durability boundary, and the caller acknowledges a mutation only after it.
  */
-WalCode Wal_append(Wal *self, u32 op, const u8 *payload, u32 length,
+WalCode Wal_append(Wal self, u32 op, const u8 *payload, u32 length,
                    u64 *outSequence);
 /** Make every appended record durable on this host. */
-WalCode Wal_sync(Wal *self);
+WalCode Wal_sync(Wal self);
 /**
  * Replay every valid record in order through the caller's buffer and visitor.
  * Returns TRUNCATED when the trailing record was dropped, CORRUPT when a complete
  * record failed its checksum.
  */
-WalCode Wal_replay(Wal *self, u8 *scratch, bytes scratchCap,
+WalCode Wal_replay(Wal self, u8 *scratch, bytes scratchCap,
                    WalVisitFn visit, any context);
 /**
  * Truncate the log once the caller has made the DATA durable. The sequence keeps
  * counting up across a checkpoint; it never restarts.
  */
-WalCode Wal_checkpoint(Wal *self);
+WalCode Wal_checkpoint(Wal self);
 string Wal_codeName(WalCode code);
 
-bool Wal_toString(const Wal *self, utf8 *dest, bytes capacity, bool *outTruncated);
-bool Wal_toStringStruct(const Wal *self, utf8 *dest, bytes capacity, bool *outTruncated);
+bool Wal_toString(Wal self, utf8 *dest, bytes capacity, bool *outTruncated);
+bool Wal_toStringStruct(Wal self, utf8 *dest, bytes capacity, bool *outTruncated);
 
 #endif

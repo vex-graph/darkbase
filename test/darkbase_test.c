@@ -74,9 +74,9 @@ static i32 s_database_result_g_checks = 0;
 static fn testEmptyCursor() {
     print("[1] empty cursor + null-safety");
 
-    DatabaseResult *r = DatabaseResult();
-    CHECK(r != nullptr);
-    if (!r)
+    DatabaseResult r = DatabaseResult();
+    CHECK(r.pointer != nullptr);
+    if (!r.pointer)
         return;
     CHECK(DatabaseResult_check(r, TYPE_DB_DATABASE_RESULT_SINGLETON));
     CHECK(DatabaseResult_count(r) == 0u);
@@ -86,26 +86,26 @@ static fn testEmptyCursor() {
     CHECK(DatabaseResult_next(r, &row) == false);
     CHECK(row == (any) (pointer) 1u);
     CHECK(DatabaseResult_next(r, nullptr) == false);
-    CHECK(DatabaseResult_next(nullptr, &row) == false);
+    CHECK(DatabaseResult_next(DatabaseResult_null(), &row) == false);
 
-    DatabaseResult_rewind(nullptr);
-    CHECK(DatabaseResult_count(nullptr) == 0u);
+    DatabaseResult_rewind(DatabaseResult_null());
+    CHECK(DatabaseResult_count(DatabaseResult_null()) == 0u);
     DatabaseResult_free(nullptr);
 
-    CHECK(DatabaseResult_1(nullptr) == nullptr);
+    CHECK(DatabaseResult_1(ChunkedList_zero()).pointer == nullptr);
 
-    DatabaseResult_free(r);
+    DatabaseResult_free(&r);
 }
 
 /** Verifies cursor iteration, exhaustion, rewind, and borrowed row identity. */
 static fn testWalk() {
     print("[2] walk an entity's rows dest-last, rewind, no copies");
 
-    Database *db = Database();
+    Database db = Database();
     Struct *player = Struct("player");
-    CHECK(db && player);
-    if (!db || !player) {
-        Database_free(db);
+    CHECK(db.pointer && player);
+    if (!db.pointer || !player) {
+        Database_free(&db);
         Struct_free(player);
         return;
     }
@@ -117,10 +117,10 @@ static fn testWalk() {
         CHECK(Database_insert(db, "player", &rows[i]) == (i32) i);
     }
 
-    DatabaseResult *r = Database_select(db, "player");
-    CHECK(r != nullptr);
-    if (!r) {
-        Database_free(db);
+    DatabaseResult r = Database_select(db, "player");
+    CHECK(r.pointer != nullptr);
+    if (!r.pointer) {
+        Database_free(&db);
         Struct_free(player);
         return;
     }
@@ -142,22 +142,22 @@ static fn testWalk() {
     any first = nullptr;
     CHECK(DatabaseResult_next(r, &first) && first == (any) &rows[0]);
 
-    CHECK(Database_select(db, "ghost") == nullptr);
+    CHECK(Database_select(db, "ghost").pointer == nullptr);
     CHECK(Database_errorCode(db) == DATABASE_ABSENT);
 
-    DatabaseResult_free(r);
-    Database_free(db);
+    DatabaseResult_free(&r);
+    Database_free(&db);
     Struct_free(player);
 }
 
 /** Verifies an owned result list is released without taking row-value ownership. */
 static fn testOwnedPointerList() {
     print("[3] owned match-list container, borrowed row values");
-    ChunkedList *rows = ChunkedList_3(ID_DB_DATABASE_ROW,
+    ChunkedList rows = ChunkedList_3(ID_DB_DATABASE_ROW,
         (u32) sizeof(any), 256u);
     Row2 row = {77u};
-    CHECK(rows != nullptr);
-    if (rows == nullptr)
+    CHECK(rows.pointer != nullptr);
+    if (rows.pointer == nullptr)
         return;
     u8 *slot = ChunkedList_addSlot(rows);
     CHECK(slot != nullptr);
@@ -166,12 +166,12 @@ static fn testOwnedPointerList() {
         return;
     }
     *((any*) slot) = &row;
-    DatabaseResult *result = DatabaseResult_2(rows, true);
-    CHECK(result != nullptr);
-    if (result != nullptr) {
+    DatabaseResult result = DatabaseResult_2(rows, true);
+    CHECK(result.pointer != nullptr);
+    if (result.pointer != nullptr) {
         any found = nullptr;
         CHECK(DatabaseResult_next(result, &found) && found == &row);
-        DatabaseResult_free(result);
+        DatabaseResult_free(&result);
         CHECK(row.v == 77u);
     } else {
         ChunkedList_free(rows);
@@ -182,9 +182,9 @@ static fn testOwnedPointerList() {
 static fn testStrings() {
     print("[4] string projections");
 
-    DatabaseResult *r = DatabaseResult();
-    CHECK(r != nullptr);
-    if (!r)
+    DatabaseResult r = DatabaseResult();
+    CHECK(r.pointer != nullptr);
+    if (!r.pointer)
         return;
     utf8 buf[96];
     bool truncated = true;
@@ -195,10 +195,10 @@ static fn testStrings() {
     DatabaseResult_toString(r, tiny, sizeof(tiny), &truncated);
     CHECK(truncated == true);
 
-    DatabaseResult_toString(nullptr, buf, sizeof(buf), &truncated);
+    DatabaseResult_toString(DatabaseResult_null(), buf, sizeof(buf), &truncated);
     CHECK(truncated == false && string_equals(buf, "nullptr"));
 
-    DatabaseResult_free(r);
+    DatabaseResult_free(&r);
 }
 
 static i32 suite_database_result() {
@@ -304,9 +304,9 @@ static fn crashAtDatabaseRoot(any context, u32 phase) {
 static fn testConstructorAndNull() {
     print("[1] construction, identity, null-safety");
 
-    Database *db = Database();
-    CHECK(db != nullptr);
-    if (!db)
+    Database db = Database();
+    CHECK(db.pointer != nullptr);
+    if (!db.pointer)
         return;
     CHECK(Database_check(db, TYPE_DB_DATABASE_SINGLETON));
     CHECK(Database_kind(db) == TYPE_DB_DATABASE_SINGLETON);
@@ -314,20 +314,20 @@ static fn testConstructorAndNull() {
     CHECK(Database_entityCount(db) == 0u);
     CHECK(Database_errorCode(db) == DATABASE_OK);
 
-    CHECK(Database_entityCount(nullptr) == 0u);
-    CHECK(Database_errorCode(nullptr) == DATABASE_INVALID);
-    CHECK(Database_entityIndex(nullptr, "x") == -1);
-    CHECK(Database_schema(nullptr, "x") == nullptr);
-    CHECK(Database_row(nullptr, "x", 0u) == nullptr);
-    CHECK(Database_count(nullptr, "x") == 0u);
-    CHECK(Database_lastError(nullptr, nullptr, 0u) == -1);
+    CHECK(Database_entityCount(Database_null()) == 0u);
+    CHECK(Database_errorCode(Database_null()) == DATABASE_INVALID);
+    CHECK(Database_entityIndex(Database_null(), "x") == -1);
+    CHECK(Database_schema(Database_null(), "x") == nullptr);
+    CHECK(Database_row(Database_null(), "x", 0u) == nullptr);
+    CHECK(Database_count(Database_null(), "x") == 0u);
+    CHECK(Database_lastError(Database_null(), nullptr, 0u) == -1);
 
     Database_free(nullptr);
-    Database_free(db);
+    Database_free(&db);
 
     utf8 buf[64];
     bool truncated = true;
-    Database_toString(nullptr, buf, sizeof(buf), &truncated);
+    Database_toString(Database_null(), buf, sizeof(buf), &truncated);
     CHECK(truncated == false && string_equals(buf, "nullptr"));
 }
 
@@ -335,12 +335,12 @@ static fn testConstructorAndNull() {
 static fn testDefineAndLookup() {
     print("[2] define entities, index/count/schema lookups");
 
-    Database *db = Database();
+    Database db = Database();
     Struct *player = Struct("player");
     Struct *item = Struct("item");
-    CHECK(db && player && item);
-    if (!db || !player || !item) {
-        Database_free(db);
+    CHECK(db.pointer && player && item);
+    if (!db.pointer || !player || !item) {
+        Database_free(&db);
         Struct_free(player);
         Struct_free(item);
         return;
@@ -364,18 +364,18 @@ static fn testDefineAndLookup() {
 
     Struct_free(player);
     Struct_free(item);
-    Database_free(db);
+    Database_free(&db);
 }
 
 /** Verifies borrowed row insertion, stable indexed reads, growth, and rejected inserts. */
 static fn testInsertAndRead() {
     print("[3] bind live rows, read them back, stable across growth");
 
-    Database *db = Database();
+    Database db = Database();
     Struct *player = Struct("player");
-    CHECK(db && player);
-    if (!db || !player) {
-        Database_free(db);
+    CHECK(db.pointer && player);
+    if (!db.pointer || !player) {
+        Database_free(&db);
         Struct_free(player);
         return;
     }
@@ -404,7 +404,7 @@ static fn testInsertAndRead() {
     CHECK(Database_insert(db, "player", nullptr) == -1);
     CHECK(Database_errorCode(db) == DATABASE_INVALID);
 
-    Database_free(db);
+    Database_free(&db);
     Struct_free(player);
 }
 
@@ -412,11 +412,11 @@ static fn testInsertAndRead() {
 static fn testInsertOwned() {
     print("[4] owned row copy-in, exact stride, and per-entity ownership");
 
-    Database *db = Database();
+    Database db = Database();
     Struct *player = Struct("player");
-    CHECK(db && player);
-    if (!db || !player) {
-        Database_free(db);
+    CHECK(db.pointer && player);
+    if (!db.pointer || !player) {
+        Database_free(&db);
         Struct_free(player);
         return;
     }
@@ -434,14 +434,14 @@ static fn testInsertOwned() {
     CHECK(Database_insertOwned(db, "player", &borrowed, sizeof borrowed) == -1);
     CHECK(Database_count(db, "player") == 1u);
 
-    Database_free(db);
+    Database_free(&db);
     Struct_free(player);
 
     db = Database();
     player = Struct("player");
-    CHECK(db && player);
-    if (!db || !player) {
-        Database_free(db);
+    CHECK(db.pointer && player);
+    if (!db.pointer || !player) {
+        Database_free(&db);
         Struct_free(player);
         return;
     }
@@ -456,7 +456,7 @@ static fn testInsertOwned() {
     CHECK(Database_insert(db, "player", &borrowed) == -1);
     CHECK(Database_count(db, "player") == 1u);
 
-    Database_free(db);
+    Database_free(&db);
     Struct_free(player);
 }
 
@@ -464,9 +464,9 @@ static fn testInsertOwned() {
 static fn testDiagnostics() {
     print("[4] recorded rejection is legible and bounded");
 
-    Database *db = Database();
-    CHECK(db != nullptr);
-    if (!db)
+    Database db = Database();
+    CHECK(db.pointer != nullptr);
+    if (!db.pointer)
         return;
 
     CHECK(Database_define(db, nullptr) == -1);
@@ -490,7 +490,7 @@ static fn testDiagnostics() {
     Database_toStringStruct(db, proj, sizeof(proj), &truncated);
     CHECK(truncated == false && string_contains(proj, "Database {"));
 
-    Database_free(db);
+    Database_free(&db);
 }
 
 /** Verifies save/load round trips, loaded-row ownership, and corrupt-file rejection. */
@@ -508,12 +508,12 @@ static fn testPersistence() {
         return;
     close(fd);
 
-    Database *db = Database();
+    Database db = Database();
     Struct *player = Struct("player");
-    CHECK(db && player);
-    if (!db || !player) {
+    CHECK(db.pointer && player);
+    if (!db.pointer || !player) {
         remove(path);
-        Database_free(db);
+        Database_free(&db);
         Struct_free(player);
         return;
     }
@@ -528,14 +528,14 @@ static fn testPersistence() {
     }
     CHECK(Database_save(db, path) == DATABASE_OK);
 
-    Database *db2 = Database();
+    Database db2 = Database();
     Struct *player2 = Struct("player");
-    CHECK(db2 && player2);
-    if (!db2 || !player2) {
+    CHECK(db2.pointer && player2);
+    if (!db2.pointer || !player2) {
         remove(path);
-        Database_free(db2);
+        Database_free(&db2);
         Struct_free(player2);
-        Database_free(db);
+        Database_free(&db);
         Struct_free(player);
         return;
     }
@@ -573,22 +573,22 @@ static fn testPersistence() {
         }
         fclose(fp);
     }
-    Database *db3 = Database();
+    Database db3 = Database();
     Struct *player3 = Struct("player");
-    CHECK(db3 && player3);
-    if (db3 && player3) {
+    CHECK(db3.pointer && player3);
+    if (db3.pointer && player3) {
         Struct_setSize(player3, (u32) sizeof(Row));
         CHECK(Database_define(db3, player3) == 0);
         CHECK(Database_load(db3, path) == DATABASE_INVALID);
         CHECK(Database_count(db3, "player") == 0u);
-        Database_free(db3);
+        Database_free(&db3);
     }
     Struct_free(player3);
 
     remove(path);
-    Database_free(db2);
+    Database_free(&db2);
     Struct_free(player2);
-    Database_free(db);
+    Database_free(&db);
     Struct_free(player);
 }
 
@@ -610,7 +610,7 @@ static fn testSafeSave() {
     utf8 tpath[300];
     snprintf(tpath, sizeof(tpath), "%s.%lld.tmp", path, (i64) getpid());
 
-    Database *a = Database();
+    Database a = Database();
     Struct *sa = Struct("player");
     Struct_setSize(sa, (u32) sizeof(Row));
     CHECK(Database_define(a, sa) == 0);
@@ -623,7 +623,7 @@ static fn testSafeSave() {
     CHECK(Database_save(a, path) == DATABASE_OK);
     CHECK(access(tpath, F_OK) != 0);
 
-    Database *b = Database();
+    Database b = Database();
     Struct *sb = Struct("player");
     Struct_setSize(sb, (u32) sizeof(Row));
     CHECK(Database_define(b, sb) == 0);
@@ -636,7 +636,7 @@ static fn testSafeSave() {
     CHECK(Database_save(b, path) == DATABASE_OK);
     CHECK(access(tpath, F_OK) != 0);
 
-    Database *c = Database();
+    Database c = Database();
     Struct *sc = Struct("player");
     Struct_setSize(sc, (u32) sizeof(Row));
     Database_define(c, sc);
@@ -644,13 +644,13 @@ static fn testSafeSave() {
     CHECK(Database_count(c, "player") == 6u);
     CHECK((*((Row*) Database_row(c, "player", 0u))).id == 2u);
 
-    Database *d = Database();
+    Database d = Database();
     Struct *sd = Struct("empty");
     Database_define(d, sd);
     CHECK(Database_save(d, path) == DATABASE_INVALID);
     CHECK(access(tpath, F_OK) != 0);
 
-    Database *e = Database();
+    Database e = Database();
     Struct *se = Struct("player");
     Struct_setSize(se, (u32) sizeof(Row));
     Database_define(e, se);
@@ -658,15 +658,15 @@ static fn testSafeSave() {
     CHECK(Database_count(e, "player") == 6u);
 
     remove(path);
-    Database_free(a);
+    Database_free(&a);
     Struct_free(sa);
-    Database_free(b);
+    Database_free(&b);
     Struct_free(sb);
-    Database_free(c);
+    Database_free(&c);
     Struct_free(sc);
-    Database_free(d);
+    Database_free(&d);
     Struct_free(sd);
-    Database_free(e);
+    Database_free(&e);
     Struct_free(se);
 }
 
@@ -685,14 +685,14 @@ static fn testPageStorePersistence() {
     close(fd);
     remove(path);
 
-    Store *store = Store(path, 1024u * 1024u, 512u, 2048u);
-    Database *db = Database();
+    Store store = Store(path, 1024u * 1024u, 512u, 2048u);
+    Database db = Database();
     Struct *schema = Struct("player");
-    CHECK(store != nullptr && Store_isOpen(store));
-    CHECK(db != nullptr && schema != nullptr);
-    if (store == nullptr || db == nullptr || schema == nullptr) {
-        Store_free(store);
-        Database_free(db);
+    CHECK(store.pointer != nullptr && Store_isOpen(store));
+    CHECK(db.pointer != nullptr && schema != nullptr);
+    if (store.pointer == nullptr || db.pointer == nullptr || schema == nullptr) {
+        Store_free(&store);
+        Database_free(&db);
         Struct_free(schema);
         remove(path);
         return;
@@ -717,19 +717,19 @@ static fn testPageStorePersistence() {
     if (changed != nullptr)
         Row_setHealth(changed, 999);
     CHECK(Database_saveStore(db, store) == DATABASE_IO);
-    Database_free(db);
+    Database_free(&db);
     Struct_free(schema);
-    Store_free(store);
+    Store_free(&store);
 
     store = Store(path);
     db = Database();
     schema = Struct("player");
-    CHECK(store != nullptr && Store_isOpen(store));
-    CHECK(db != nullptr && schema != nullptr);
-    Database *mismatch = Database();
+    CHECK(store.pointer != nullptr && Store_isOpen(store));
+    CHECK(db.pointer != nullptr && schema != nullptr);
+    Database mismatch = Database();
     Struct *wrongSchema = Struct("player");
-    CHECK(mismatch != nullptr && wrongSchema != nullptr);
-    if (mismatch != nullptr && wrongSchema != nullptr && store != nullptr) {
+    CHECK(mismatch.pointer != nullptr && wrongSchema != nullptr);
+    if (mismatch.pointer != nullptr && wrongSchema != nullptr && store.pointer != nullptr) {
         Struct_setSize(wrongSchema, (u32) sizeof(Row) + 1u);
         CHECK(Database_define(mismatch, wrongSchema) == 0);
         u8 priorBytes[sizeof(Row) + 1u] = {0u};
@@ -747,11 +747,11 @@ static fn testPageStorePersistence() {
         CHECK(preservedBytes != nullptr &&
               preservedBytes[sizeof(Row)] == 0x5Au);
     }
-    Database_free(mismatch);
+    Database_free(&mismatch);
     Struct_free(wrongSchema);
     DatabaseCatalogEntry retainedEntry;
     memset(&retainedEntry, 0, sizeof(retainedEntry));
-    if (store != nullptr && db != nullptr && schema != nullptr) {
+    if (store.pointer != nullptr && db.pointer != nullptr && schema != nullptr) {
         Struct_setSize(schema, (u32) sizeof(Row));
         idField = Field("id");
         CHECK(idField != nullptr);
@@ -777,20 +777,20 @@ static fn testPageStorePersistence() {
                   Row_health(row) == source[i].health);
         }
         pointer wanted = 42u;
-        DatabaseResult *query = Database_queryEqual(db, "player", "id",
+        DatabaseResult query = Database_queryEqual(db, "player", "id",
                                                      &wanted, sizeof(wanted));
-        CHECK(query != nullptr && DatabaseResult_count(query) == 1u);
+        CHECK(query.pointer != nullptr && DatabaseResult_count(query) == 1u);
         any queriedRow = nullptr;
-        CHECK(query != nullptr && DatabaseResult_next(query, &queriedRow));
+        CHECK(query.pointer != nullptr && DatabaseResult_next(query, &queriedRow));
         CHECK(queriedRow != nullptr && (*((Row*) queriedRow)).id == wanted);
-        DatabaseResult_free(query);
-        Database_free(db);
+        DatabaseResult_free(&query);
+        Database_free(&db);
         Struct_free(schema);
     } else {
-        Database_free(db);
+        Database_free(&db);
         Struct_free(schema);
     }
-    Store_free(store);
+    Store_free(&store);
     CHECK(retainedEntry.code == DATABASE_OK && retainedEntry.found &&
           string_equals(retainedEntry.name, "player") &&
           retainedEntry.rowStride == sizeof(Row) && retainedEntry.rowCount == 3u);
@@ -815,10 +815,10 @@ static fn testPageStoreRecovery() {
     pid_t child = fork();
     CHECK(child >= 0);
     if (child == 0) {
-        Store *childStore = Store(path, 1024u * 1024u, 512u, 128u * 1024u);
-        Database *childDb = Database();
+        Store childStore = Store(path, 1024u * 1024u, 512u, 128u * 1024u);
+        Database childDb = Database();
         Struct *childSchema = Struct("player");
-        if (childStore == nullptr || childDb == nullptr || childSchema == nullptr)
+        if (childStore.pointer == nullptr || childDb.pointer == nullptr || childSchema == nullptr)
             _exit(80);
         Struct_setSize(childSchema, (u32) sizeof(Row));
         if (Database_define(childDb, childSchema) != 0)
@@ -840,12 +840,12 @@ static fn testPageStoreRecovery() {
     CHECK(waitpid(child, &childStatus, 0) == child);
     CHECK(WIFEXITED(childStatus) && WEXITSTATUS(childStatus) == 77);
 
-    Store *store = Store(path);
-    Database *db = Database();
+    Store store = Store(path);
+    Database db = Database();
     Struct *schema = Struct("player");
-    CHECK(store != nullptr && Store_isOpen(store));
-    CHECK(db != nullptr && schema != nullptr);
-    if (store != nullptr && db != nullptr && schema != nullptr) {
+    CHECK(store.pointer != nullptr && Store_isOpen(store));
+    CHECK(db.pointer != nullptr && schema != nullptr);
+    if (store.pointer != nullptr && db.pointer != nullptr && schema != nullptr) {
         Struct_setSize(schema, (u32) sizeof(Row));
         CHECK(Database_define(db, schema) == 0);
         CHECK(Database_loadStore(db, store) == DATABASE_OK);
@@ -853,25 +853,25 @@ static fn testPageStoreRecovery() {
         Row *row = (Row*) Database_row(db, "player", 0u);
         CHECK(row != nullptr && Row_id(row) == 91u && Row_health(row) == 101);
     }
-    Database_free(db);
+    Database_free(&db);
     Struct_free(schema);
-    Store_free(store);
+    Store_free(&store);
     remove(path);
 }
 
 /** Verifies structured equality uses reflected byte spans and returns matching rows. */
 static fn testStructuredEqualityQuery() {
     print("[9] reflected raw-byte equality query and cursor");
-    Database *db = Database();
+    Database db = Database();
     Struct *schema = Struct("player");
     Field *idField = Field("id");
     Field *healthField = Field("health");
     Field *badField = Field("bad");
-    CHECK(db != nullptr && schema != nullptr && idField != nullptr &&
+    CHECK(db.pointer != nullptr && schema != nullptr && idField != nullptr &&
           healthField != nullptr && badField != nullptr);
-    if (db == nullptr || schema == nullptr || idField == nullptr ||
+    if (db.pointer == nullptr || schema == nullptr || idField == nullptr ||
         healthField == nullptr || badField == nullptr) {
-        Database_free(db);
+        Database_free(&db);
         Struct_free(schema);
         Field_free(idField);
         Field_free(healthField);
@@ -899,60 +899,60 @@ static fn testStructuredEqualityQuery() {
         CHECK(Database_insertOwned(db, "player", &source[i], sizeof(Row)) == (i32) i);
 
     pointer wanted = 5u;
-    DatabaseResult *matches = Database_queryEqual(db, "player", "id",
+    DatabaseResult matches = Database_queryEqual(db, "player", "id",
                                                    &wanted, sizeof(wanted));
-    CHECK(matches != nullptr && DatabaseResult_count(matches) == 2u);
-    if (matches != nullptr) {
+    CHECK(matches.pointer != nullptr && DatabaseResult_count(matches) == 2u);
+    if (matches.pointer != nullptr) {
         any first = nullptr;
         any second = nullptr;
         CHECK(DatabaseResult_next(matches, &first));
         CHECK(DatabaseResult_next(matches, &second));
         CHECK((*((Row*) first)).health == 11 && (*((Row*) second)).health == 17);
         CHECK(DatabaseResult_next(matches, &first) == false);
-        DatabaseResult_free(matches);
+        DatabaseResult_free(&matches);
     }
     pointer absent = 101u;
     matches = Database_queryEqual(db, "player", "id", &absent, sizeof(absent));
-    CHECK(matches != nullptr && DatabaseResult_count(matches) == 0u);
-    DatabaseResult_free(matches);
-    CHECK(Database_queryEqual(db, "player", "id", &wanted, sizeof(u16)) == nullptr);
+    CHECK(matches.pointer != nullptr && DatabaseResult_count(matches) == 0u);
+    DatabaseResult_free(&matches);
+    CHECK(Database_queryEqual(db, "player", "id", &wanted, sizeof(u16)).pointer == nullptr);
     CHECK(Database_errorCode(db) == DATABASE_INVALID);
-    CHECK(Database_queryEqual(db, "player", "bad", &wanted, sizeof(u32)) == nullptr);
+    CHECK(Database_queryEqual(db, "player", "bad", &wanted, sizeof(u32)).pointer == nullptr);
     CHECK(Database_errorCode(db) == DATABASE_INVALID);
-    CHECK(Database_queryEqual(db, "player", "missing", &wanted, sizeof(wanted)) == nullptr);
+    CHECK(Database_queryEqual(db, "player", "missing", &wanted, sizeof(wanted)).pointer == nullptr);
     CHECK(Database_errorCode(db) == DATABASE_ABSENT);
-    CHECK(Database_queryEqual(db, "ghost", "id", &wanted, sizeof(wanted)) == nullptr);
+    CHECK(Database_queryEqual(db, "ghost", "id", &wanted, sizeof(wanted)).pointer == nullptr);
     CHECK(Database_errorCode(db) == DATABASE_ABSENT);
-    CHECK(Database_queryEqual(db, "player", "id", nullptr, sizeof(wanted)) == nullptr);
+    CHECK(Database_queryEqual(db, "player", "id", nullptr, sizeof(wanted)).pointer == nullptr);
     CHECK(Database_errorCode(db) == DATABASE_INVALID);
 
-    DatabaseResult *range = Database_queryInt32Range(db, "player", "health", 13, 17);
-    CHECK(range != nullptr && DatabaseResult_count(range) == 2u);
-    if (range != nullptr) {
+    DatabaseResult range = Database_queryInt32Range(db, "player", "health", 13, 17);
+    CHECK(range.pointer != nullptr && DatabaseResult_count(range) == 2u);
+    if (range.pointer != nullptr) {
         any low = nullptr;
         any high = nullptr;
         CHECK(DatabaseResult_next(range, &low) && (*((Row*) low)).health == 13);
         CHECK(DatabaseResult_next(range, &high) && (*((Row*) high)).health == 17);
         CHECK(!DatabaseResult_next(range, &low));
-        DatabaseResult_free(range);
+        DatabaseResult_free(&range);
     }
     range = Database_queryInt32Range(db, "player", "health", INT32_MIN, INT32_MAX);
-    CHECK(range != nullptr && DatabaseResult_count(range) == 6u);
-    DatabaseResult_free(range);
+    CHECK(range.pointer != nullptr && DatabaseResult_count(range) == 6u);
+    DatabaseResult_free(&range);
     range = Database_queryInt32Range(db, "player", "health", INT32_MIN, INT32_MIN);
-    CHECK(range != nullptr && DatabaseResult_count(range) == 1u);
-    DatabaseResult_free(range);
+    CHECK(range.pointer != nullptr && DatabaseResult_count(range) == 1u);
+    DatabaseResult_free(&range);
     range = Database_queryInt32Range(db, "player", "health", INT32_MAX, INT32_MAX);
-    CHECK(range != nullptr && DatabaseResult_count(range) == 1u);
-    DatabaseResult_free(range);
+    CHECK(range.pointer != nullptr && DatabaseResult_count(range) == 1u);
+    DatabaseResult_free(&range);
     range = Database_queryInt32Range(db, "player", "health", 20, 30);
-    CHECK(range != nullptr && DatabaseResult_count(range) == 0u);
-    DatabaseResult_free(range);
-    CHECK(Database_queryInt32Range(db, "player", "health", 18, 17) == nullptr);
+    CHECK(range.pointer != nullptr && DatabaseResult_count(range) == 0u);
+    DatabaseResult_free(&range);
+    CHECK(Database_queryInt32Range(db, "player", "health", 18, 17).pointer == nullptr);
     CHECK(Database_errorCode(db) == DATABASE_INVALID);
-    CHECK(Database_queryInt32Range(db, "player", "id", 0, 10) == nullptr);
+    CHECK(Database_queryInt32Range(db, "player", "id", 0, 10).pointer == nullptr);
     CHECK(Database_errorCode(db) == DATABASE_INVALID);
-    CHECK(Database_queryInt32Range(db, "player", "bad", 0, 10) == nullptr);
+    CHECK(Database_queryInt32Range(db, "player", "bad", 0, 10).pointer == nullptr);
     CHECK(Database_errorCode(db) == DATABASE_INVALID);
 
     CHECK(!Database_indexed(db, "player", "health"));
@@ -961,29 +961,29 @@ static fn testStructuredEqualityQuery() {
     CHECK(!Database_indexed(db, "player", "id"));
     CHECK(!Database_indexed(db, "player", "absent"));
     range = Database_queryInt32Range(db, "player", "health", 13, 17);
-    CHECK(range != nullptr && DatabaseResult_count(range) == 2u);
-    if (range != nullptr) {
+    CHECK(range.pointer != nullptr && DatabaseResult_count(range) == 2u);
+    if (range.pointer != nullptr) {
         any first = nullptr;
         any second = nullptr;
         CHECK(DatabaseResult_next(range, &first) && (*((Row*) first)).health == 13);
         CHECK(DatabaseResult_next(range, &second) && (*((Row*) second)).health == 17);
         CHECK(!DatabaseResult_next(range, &first));
-        DatabaseResult_free(range);
+        DatabaseResult_free(&range);
     }
     range = Database_queryInt32Range(db, "player", "health", INT32_MIN, INT32_MAX);
-    CHECK(range != nullptr && DatabaseResult_count(range) == 6u);
-    DatabaseResult_free(range);
+    CHECK(range.pointer != nullptr && DatabaseResult_count(range) == 6u);
+    DatabaseResult_free(&range);
     Row extra = {15u, 14};
     CHECK(Database_insertOwned(db, "player", &extra, sizeof(Row)) == 6);
     range = Database_queryInt32Range(db, "player", "health", 13, 17);
-    CHECK(range != nullptr && DatabaseResult_count(range) == 3u);
-    if (range != nullptr) {
+    CHECK(range.pointer != nullptr && DatabaseResult_count(range) == 3u);
+    if (range.pointer != nullptr) {
         any row = nullptr;
         CHECK(DatabaseResult_next(range, &row) && (*((Row*) row)).health == 13);
         CHECK(DatabaseResult_next(range, &row) && (*((Row*) row)).health == 14);
         CHECK(DatabaseResult_next(range, &row) && (*((Row*) row)).health == 17);
         CHECK(!DatabaseResult_next(range, &row));
-        DatabaseResult_free(range);
+        DatabaseResult_free(&range);
     }
     CHECK(Database_indexBuild(db, nullptr, "health") == DATABASE_INVALID);
     CHECK(Database_indexBuild(db, "ghost", "health") == DATABASE_ABSENT);
@@ -1008,13 +1008,13 @@ static fn testStructuredEqualityQuery() {
     }
     CHECK(Database_fieldSpan(db, "player", "bad").code == DATABASE_INVALID);
     CHECK(Database_fieldSpan(db, nullptr, "id").code == DATABASE_INVALID);
-    CHECK(Database_fieldSpan(nullptr, "player", "id").code == DATABASE_INVALID);
+    CHECK(Database_fieldSpan(Database_null(), "player", "id").code == DATABASE_INVALID);
     CHECK(Database_fieldSpan(db, "player", nullptr).code == DATABASE_INVALID);
     CHECK(Database_fieldSpan(db, "ghost", "id").code == DATABASE_ABSENT);
     CHECK(Database_fieldSpan(db, "player", "nope").code == DATABASE_ABSENT);
     CHECK(Database_indexed(db, "player", "health"));
 
-    Database_free(db);
+    Database_free(&db);
     Struct_free(schema);
 }
 
@@ -1033,12 +1033,12 @@ static fn testPersistedIndex() {
     close(fd);
     remove(path);
 
-    Store *store = Store(path, 1024u * 1024u, 512u, 2048u);
-    Database *db = Database();
+    Store store = Store(path, 1024u * 1024u, 512u, 2048u);
+    Database db = Database();
     Struct *schema = Struct("scores");
-    CHECK(store != nullptr && Store_isOpen(store));
-    CHECK(db != nullptr && schema != nullptr);
-    if (store != nullptr && db != nullptr && schema != nullptr) {
+    CHECK(store.pointer != nullptr && Store_isOpen(store));
+    CHECK(db.pointer != nullptr && schema != nullptr);
+    if (store.pointer != nullptr && db.pointer != nullptr && schema != nullptr) {
         Struct_setSize(schema, (u32) sizeof(Row));
         Field *idField = Field("id");
         Field *healthField = Field("health");
@@ -1063,16 +1063,16 @@ static fn testPersistedIndex() {
         CHECK(Database_indexBuild(db, "scores", "health") == DATABASE_OK);
         CHECK(Database_saveStore(db, store) == DATABASE_OK);
     }
-    Database_free(db);
+    Database_free(&db);
     Struct_free(schema);
-    Store_free(store);
+    Store_free(&store);
 
     store = Store(path);
     db = Database();
     schema = Struct("scores");
-    CHECK(store != nullptr && Store_isOpen(store));
-    CHECK(db != nullptr && schema != nullptr);
-    if (store != nullptr && db != nullptr && schema != nullptr) {
+    CHECK(store.pointer != nullptr && Store_isOpen(store));
+    CHECK(db.pointer != nullptr && schema != nullptr);
+    if (store.pointer != nullptr && db.pointer != nullptr && schema != nullptr) {
         Struct_setSize(schema, (u32) sizeof(Row));
         Field *idField = Field("id");
         Field *healthField = Field("health");
@@ -1094,27 +1094,27 @@ static fn testPersistedIndex() {
         CHECK(Database_loadStore(db, store) == DATABASE_OK);
         CHECK(Database_count(db, "scores") == 4u);
         CHECK(Database_indexed(db, "scores", "health"));
-        DatabaseResult *range = Database_queryInt32Range(db, "scores", "health", 20, 40);
-        CHECK(range != nullptr && DatabaseResult_count(range) == 3u);
-        if (range != nullptr) {
+        DatabaseResult range = Database_queryInt32Range(db, "scores", "health", 20, 40);
+        CHECK(range.pointer != nullptr && DatabaseResult_count(range) == 3u);
+        if (range.pointer != nullptr) {
             any row = nullptr;
             CHECK(DatabaseResult_next(range, &row) && (*((Row*) row)).health == 20);
             CHECK(DatabaseResult_next(range, &row) && (*((Row*) row)).health == 30);
             CHECK(DatabaseResult_next(range, &row) && (*((Row*) row)).health == 40);
             CHECK(!DatabaseResult_next(range, &row));
-            DatabaseResult_free(range);
+            DatabaseResult_free(&range);
         }
     }
-    Database_free(db);
+    Database_free(&db);
     Struct_free(schema);
-    Store_free(store);
+    Store_free(&store);
 
     store = Store(path);
     db = Database();
     schema = Struct("scores");
-    CHECK(store != nullptr && Store_isOpen(store));
-    CHECK(db != nullptr && schema != nullptr);
-    if (store != nullptr && db != nullptr && schema != nullptr) {
+    CHECK(store.pointer != nullptr && Store_isOpen(store));
+    CHECK(db.pointer != nullptr && schema != nullptr);
+    if (store.pointer != nullptr && db.pointer != nullptr && schema != nullptr) {
         Struct_setSize(schema, (u32) sizeof(Row));
         Field *idField = Field("id");
         Field *movedField = Field("health");
@@ -1136,9 +1136,9 @@ static fn testPersistedIndex() {
         CHECK(Database_loadStore(db, store) == DATABASE_CORRUPT);
         CHECK(Database_count(db, "scores") == 0u);
     }
-    Database_free(db);
+    Database_free(&db);
     Struct_free(schema);
-    Store_free(store);
+    Store_free(&store);
     remove(path);
 }
 
@@ -1189,26 +1189,29 @@ static u32 rawU32(bytes offset) {
  * Capture the cold diagnostic as well as its return; normal admission is quiet.
  * External serialization is the contract; racing writes and dead buffers are not. */
 ;;GETTER
-static inline u8 *Page_bytes(const Page *page)
+static inline u8 *Page_bytes(const Page page)
 {
-    return (*page).bytes;
+    PageData *d = page.pointer;
+    return (*d).bytes;
 }
 ;;SETTER
-static inline fn Page_setUsed(Page *page, u32 used)
+static inline fn Page_setUsed(Page page, u32 used)
 {
-    (*page).used = used;
+    PageData *d = page.pointer;
+    (*d).used = used;
 }
 ;;SETTER
-static inline fn Page_setSize(Page *page, u32 size)
+static inline fn Page_setSize(Page page, u32 size)
 {
-    (*page).size = size;
+    PageData *d = page.pointer;
+    (*d).size = size;
 }
 
-static fn checkAdmission(Page *page, PageCode expected, string message) {
-    Page before;
+static fn checkAdmission(Page page, PageCode expected, string message) {
+    PageData before;
     u8 bytesBefore[SIZE];
-    if (page != nullptr) {
-        memcpy(&before, page, sizeof before);
+    if (page.pointer != nullptr) {
+        memcpy(&before, page.pointer, sizeof before);
         if (Page_bytes(page) != nullptr)
             memcpy(bytesBefore, Page_bytes(page), sizeof bytesBefore);
     }
@@ -1236,16 +1239,16 @@ static fn checkAdmission(Page *page, PageCode expected, string message) {
                 ++lines;
         assert(lines == 2u && string_contains(output, "[vex] "));
         assert(string_contains(output, message));
-        if (page != nullptr)
-            assert(memcmp(page, &before, sizeof before) == 0);
+        if (page.pointer != nullptr)
+            assert(memcmp(page.pointer, &before, sizeof before) == 0);
     }
-    if (page != nullptr && Page_bytes(page) != nullptr)
+    if (page.pointer != nullptr && Page_bytes(page) != nullptr)
         assert(memcmp(Page_bytes(page), bytesBefore, sizeof bytesBefore) == 0);
 }
 
 static fn restoredAdmission() {
-    Page *writer = Page_2(storage, SIZE);
-    assert(writer != nullptr);
+    Page writer = Page_2(storage, SIZE);
+    assert(writer.pointer != nullptr);
     u8 payload[SIZE - PAGE_HEADER_BYTES];
     memset(payload, 0xA5, sizeof payload);
     const u32 lengths[] = {0u, 1u, 13u, sizeof payload};
@@ -1256,15 +1259,15 @@ static fn restoredAdmission() {
             assert(Page_seal(writer) == PAGE_OK);
             u8 original[SIZE];
             memcpy(original, storage, sizeof original);
-            Page *reader = Page_2(storage, SIZE);
-            assert(reader != nullptr && memcmp(original, storage, SIZE) == 0);
+            Page reader = Page_2(storage, SIZE);
+            assert(reader.pointer != nullptr && memcmp(original, storage, SIZE) == 0);
             assert(Page_used(reader) == 0u && !Page_isSealed(reader));
             checkAdmission(reader, PAGE_OK, nullptr);
             Page_setUsed(reader, UINT32_MAX);
-            Page snapshot;
-            memcpy(&snapshot, reader, sizeof snapshot);
+            PageData snapshot;
+            memcpy(&snapshot, reader.pointer, sizeof snapshot);
             assert(Page_verify(reader) == PAGE_OK);
-            assert(memcmp(reader, &snapshot, sizeof snapshot) == 0);
+            assert(memcmp(reader.pointer, &snapshot, sizeof snapshot) == 0);
             checkAdmission(reader, PAGE_OK, nullptr);
             assert(Page_id(reader) == 91u && Page_kind(reader) == kind);
             assert(Page_used(reader) == lengths[i] && Page_code(reader) == PAGE_OK);
@@ -1277,12 +1280,12 @@ static fn restoredAdmission() {
             assert(string_contains(text, "sealed=1, dirty=0"));
             assert(string_contains(text, "lastCode=ok") && string_contains(text, "bytes="));
             checkAdmission(reader, PAGE_OK, nullptr);
-            Page_free(reader);
+            Page_free(&reader);
         }
     }
 
-    Page *reader = Page_2(storage, SIZE);
-    assert(reader != nullptr);
+    Page reader = Page_2(storage, SIZE);
+    assert(reader.pointer != nullptr);
     assert(Page_format(reader, 3u, PAGE_KIND_BRANCH) == PAGE_OK);
     assert(Page_append(reader, payload, 1u) == PAGE_OK);
     assert(Page_append(reader, nullptr, 1u) == PAGE_INVALID);
@@ -1321,13 +1324,13 @@ static fn restoredAdmission() {
     checkAdmission(reader, PAGE_OK, nullptr);
     assert(Page_id(reader) == 91u && Page_used(reader) == 13u);
     assert(Page_kind(reader) == PAGE_KIND_LEAF && !Page_isDirty(reader));
-    Page_free(reader);
-    Page_free(writer);
-    checkAdmission(nullptr, PAGE_INVALID, "storage");
-    Page *bare = Page_0();
-    assert(bare != nullptr);
+    Page_free(&reader);
+    Page_free(&writer);
+    checkAdmission(Page_null(), PAGE_INVALID, "storage");
+    Page bare = Page_0();
+    assert(bare.pointer != nullptr);
     checkAdmission(bare, PAGE_INVALID, "storage");
-    Page_free(bare);
+    Page_free(&bare);
 }
 
 static i32 suite_page() {
@@ -1340,20 +1343,20 @@ static i32 suite_page() {
     assert(!Page_sizeValid(300u));
     assert(!Page_sizeValid(1000u));
 
-    Page *bare = Page_0();
-    assert(bare != nullptr);
+    Page bare = Page_0();
+    assert(bare.pointer != nullptr);
     assert(Page_size(bare) == 0u && Page_payload(bare) == nullptr);
     assert(Page_format(bare, 1u, PAGE_KIND_LEAF) == PAGE_INVALID);
     assert(Page_append(bare, (const u8*) "x", 1u) == PAGE_INVALID);
     assert(Page_seal(bare) == PAGE_INVALID);
     assert(Page_verify(bare) == PAGE_INVALID);
-    Page_free(bare);
+    Page_free(&bare);
 
-    assert(Page_2(nullptr, SIZE) == nullptr);
-    assert(Page_2(storage, 300u) == nullptr);
+    assert(Page_2(nullptr, SIZE).pointer == nullptr);
+    assert(Page_2(storage, 300u).pointer == nullptr);
 
-    Page *page = Page_2(storage, SIZE);
-    assert(page != nullptr);
+    Page page = Page_2(storage, SIZE);
+    assert(page.pointer != nullptr);
     assert(Page_size(page) == SIZE && Page_capacity(page) == SIZE - PAGE_HEADER_BYTES);
 
     assert(Page_format(page, 7u, PAGE_KIND_LEAF) == PAGE_OK);
@@ -1440,10 +1443,10 @@ static i32 suite_page() {
 
     u8 zeros[SIZE];
     memset(zeros, 0, sizeof zeros);
-    Page *foreign = Page_2(zeros, SIZE);
-    assert(foreign != nullptr);
+    Page foreign = Page_2(zeros, SIZE);
+    assert(foreign.pointer != nullptr);
     assert(Page_verify(foreign) == PAGE_INVALID);
-    Page_free(foreign);
+    Page_free(&foreign);
 
     assert(string_equals(Page_codeName(PAGE_OK), "ok"));
     assert(string_equals(Page_codeName(PAGE_INVALID), "invalid"));
@@ -1472,14 +1475,14 @@ static i32 suite_page() {
     assert(!Page_toString(page, tiny, sizeof tiny, &truncated));
     assert(truncated);
     assert(!Page_toStringStruct(page, nullptr, 0u, nullptr));
-    assert(Page_toString(nullptr, text, sizeof text, nullptr));
+    assert(Page_toString(Page_null(), text, sizeof text, nullptr));
     assert(string_equals(text, "nullptr"));
 
-    assert(Page_id(nullptr) == 0u && Page_kind(nullptr) == 0u && Page_size(nullptr) == 0u);
-    assert(Page_payload(nullptr) == nullptr && Page_payloadOf(nullptr) == nullptr);
-    assert(!Page_isSealed(nullptr) && !Page_isDirty(nullptr));
-    assert(Page_code(nullptr) == PAGE_INVALID);
-    Page_markClean(nullptr);
+    assert(Page_id(Page_null()) == 0u && Page_kind(Page_null()) == 0u && Page_size(Page_null()) == 0u);
+    assert(Page_payload(Page_null()) == nullptr && Page_payloadOf(Page_null()) == nullptr);
+    assert(!Page_isSealed(Page_null()) && !Page_isDirty(Page_null()));
+    assert(Page_code(Page_null()) == PAGE_INVALID);
+    Page_markClean(Page_null());
     Page_free(nullptr);
 
     assert(Page_format(page, 3u, PAGE_KIND_OVERFLOW) == PAGE_OK);
@@ -1487,7 +1490,7 @@ static i32 suite_page() {
     Page_markClean(page);
     assert(!Page_isDirty(page));
 
-    Page_free(page);
+    Page_free(&page);
     print("page_test: PASS");
     return 0;
 }
@@ -1658,18 +1661,18 @@ static fn regionGuards() {
 
 static fn regionCases() {
     makePath();
-    Wal *missing = Wal_3(path, REGION_OFFSET, REGION_CAPACITY);
-    assert(missing != nullptr && !Wal_isOpen(missing) && Wal_code(missing) == WAL_IO);
+    Wal missing = Wal_3(path, REGION_OFFSET, REGION_CAPACITY);
+    assert(missing.pointer != nullptr && !Wal_isOpen(missing) && Wal_code(missing) == WAL_IO);
     assert(access(path, F_OK) != 0);
-    Wal_free(missing);
-    assert(Wal_3(nullptr, 0u, REGION_CAPACITY) == nullptr);
-    assert(Wal_3(path, UINT64_MAX, REGION_CAPACITY) == nullptr);
-    assert(Wal_3(path, 0u, WAL_HEADER_BYTES - 1u) == nullptr);
+    Wal_free(&missing);
+    assert(Wal_3(nullptr, 0u, REGION_CAPACITY).pointer == nullptr);
+    assert(Wal_3(path, UINT64_MAX, REGION_CAPACITY).pointer == nullptr);
+    assert(Wal_3(path, 0u, WAL_HEADER_BYTES - 1u).pointer == nullptr);
     regionFile();
-    Wal *outside = Wal_3(path, REGION_OFFSET, REGION_FILE_BYTES);
-    assert(outside != nullptr && !Wal_isOpen(outside));
-    Wal_free(outside);
-    Wal *log = Wal_3(path, REGION_OFFSET, REGION_CAPACITY);
+    Wal outside = Wal_3(path, REGION_OFFSET, REGION_FILE_BYTES);
+    assert(outside.pointer != nullptr && !Wal_isOpen(outside));
+    Wal_free(&outside);
+    Wal log = Wal_3(path, REGION_OFFSET, REGION_CAPACITY);
     assert(Wal_isOpen(log) && Wal_code(log) == WAL_OK);
     assert(Wal_remaining(log) == REGION_CAPACITY - WAL_HEADER_BYTES);
     assert(Wal_exhaustionCount(log) == 0u);
@@ -1707,19 +1710,19 @@ static fn regionCases() {
     assert(Wal_append(log, WAL_OP_UPDATE, payload,
                       (u32) (remaining - WAL_RECORD_FIXED - 4u - WAL_COMMIT_BYTES), nullptr) == WAL_OK);
     assert(Wal_remaining(log) == 0u && Wal_sync(log) == WAL_OK);
-    Wal_free(log);
+    Wal_free(&log);
     log = Wal_3(path, REGION_OFFSET, REGION_CAPACITY);
     assert(Wal_isOpen(log) && Wal_count(log) == 2u && Wal_remaining(log) == 0u);
     assert(Wal_exhaustionCount(log) == 0u);
     assert(Wal_append(log, WAL_OP_UPDATE, nullptr, 0u, nullptr) == WAL_FULL);
-    Wal_free(log);
+    Wal_free(&log);
     regionGuards();
 
     regionFile();
     log = Wal(path, REGION_OFFSET, REGION_CAPACITY);
     assert(Wal_append(log, WAL_OP_UPDATE, (const u8*) "alpha", 5u, nullptr) == WAL_OK);
     assert(Wal_sync(log) == WAL_OK);
-    Wal_free(log);
+    Wal_free(&log);
     enum { RECORD_BYTES = WAL_RECORD_FIXED + 5u + 4u + WAL_COMMIT_BYTES };
     u8 record[RECORD_BYTES];
     FILE *f = fopen(path, "rb");
@@ -1728,7 +1731,7 @@ static fn regionCases() {
     for (bytes cut = 1u; cut <= sizeof record - WAL_COMMIT_BYTES; ++cut) {
         regionFile();
         log = Wal_3(path, REGION_OFFSET, REGION_CAPACITY);
-        Wal_free(log);
+        Wal_free(&log);
         poke(REGION_OFFSET + WAL_HEADER_BYTES + WAL_COMMIT_BYTES,
              record + WAL_COMMIT_BYTES, cut);
         log = Wal_3(path, REGION_OFFSET, REGION_CAPACITY);
@@ -1739,64 +1742,64 @@ static fn regionCases() {
         assert(seenCount == 0u);
         assert(Wal_append(log, WAL_OP_UPDATE, nullptr, 0u, &seq) == WAL_OK && seq == 1u);
         assert(Wal_sync(log) == WAL_OK);
-        Wal_free(log);
+        Wal_free(&log);
         log = Wal_3(path, REGION_OFFSET, REGION_CAPACITY);
         assert(Wal_isOpen(log) && Wal_count(log) == 1u && Wal_sequence(log) == 1u);
-        Wal_free(log);
+        Wal_free(&log);
         regionGuards();
     }
     for (bytes cut = 1u; cut < WAL_COMMIT_BYTES; ++cut) {
         regionFile();
         log = Wal_3(path, REGION_OFFSET, REGION_CAPACITY);
-        Wal_free(log);
+        Wal_free(&log);
         poke(REGION_OFFSET + WAL_HEADER_BYTES + WAL_COMMIT_BYTES,
              record + WAL_COMMIT_BYTES, sizeof record - WAL_COMMIT_BYTES);
         poke(REGION_OFFSET + WAL_HEADER_BYTES, record, cut);
         log = Wal_3(path, REGION_OFFSET, REGION_CAPACITY);
         assert(!Wal_isOpen(log) && Wal_code(log) == WAL_CORRUPT);
-        Wal_free(log);
+        Wal_free(&log);
         regionGuards();
     }
     regionFile();
     log = Wal_3(path, REGION_OFFSET, REGION_CAPACITY);
-    Wal_free(log);
+    Wal_free(&log);
     record[WAL_COMMIT_BYTES + WAL_RECORD_FIXED] ^= 1u;
     poke(REGION_OFFSET + WAL_HEADER_BYTES, record, sizeof record);
     log = Wal_3(path, REGION_OFFSET, REGION_CAPACITY);
     assert(Wal_code(log) == WAL_CORRUPT && !Wal_isOpen(log));
-    Wal_free(log);
+    Wal_free(&log);
     regionGuards();
     record[WAL_COMMIT_BYTES + WAL_RECORD_FIXED] ^= 1u;
     static const u32 corruptLengths[] = {UINT32_MAX, 0u, 1u, WAL_PAYLOAD_MAX + 1u};
     for (bytes i = 0u; i < sizeof corruptLengths / sizeof corruptLengths[0]; ++i) {
         regionFile();
         log = Wal_3(path, REGION_OFFSET, REGION_CAPACITY);
-        Wal_free(log);
+        Wal_free(&log);
         poke(REGION_OFFSET + WAL_HEADER_BYTES, record, sizeof record);
         u32 wrongLength = corruptLengths[i];
         poke(REGION_OFFSET + WAL_HEADER_BYTES + WAL_COMMIT_BYTES + 16u,
              (const u8*) &wrongLength, sizeof wrongLength);
         log = Wal_3(path, REGION_OFFSET, REGION_CAPACITY);
         assert(!Wal_isOpen(log) && Wal_code(log) == WAL_CORRUPT);
-        Wal_free(log);
+        Wal_free(&log);
         regionGuards();
     }
     regionFile();
     poke(REGION_OFFSET + WAL_HEADER_BYTES, record, 7u);
     log = Wal_3(path, REGION_OFFSET, REGION_CAPACITY);
     assert(Wal_code(log) == WAL_CORRUPT && !Wal_isOpen(log));
-    Wal_free(log);
+    Wal_free(&log);
     regionFile();
     log = Wal_3(path, REGION_OFFSET, WAL_HEADER_BYTES + 7u);
     assert(Wal_isOpen(log));
-    Wal_free(log);
+    Wal_free(&log);
     poke(REGION_OFFSET + WAL_HEADER_BYTES, record, 7u);
     log = Wal_3(path, REGION_OFFSET, WAL_HEADER_BYTES + 7u);
     assert(!Wal_isOpen(log) && Wal_code(log) == WAL_CORRUPT);
-    Wal_free(log);
+    Wal_free(&log);
     regionFile();
     log = Wal_3(path, REGION_OFFSET, REGION_CAPACITY);
-    Wal_free(log);
+    Wal_free(&log);
     u8 header[WAL_HEADER_BYTES];
     f = fopen(path, "rb");
     assert(f != nullptr && fseek(f, REGION_OFFSET, SEEK_SET) == 0);
@@ -1811,34 +1814,34 @@ static fn regionCases() {
     seq = 99u;
     assert(Wal_append(log, WAL_OP_UPDATE, nullptr, 0u, &seq) == WAL_INVALID);
     assert(seq == 99u && Wal_sequence(log) == UINT64_MAX && Wal_remaining(log) == remaining);
-    Wal_free(log);
+    Wal_free(&log);
     header[6] = 1u;
     crc = Crc32_of(header, 20u);
     memcpy(header + 20u, &crc, sizeof crc);
     poke(REGION_OFFSET, header, sizeof header);
     log = Wal_3(path, REGION_OFFSET, REGION_CAPACITY);
     assert(!Wal_isOpen(log) && Wal_code(log) == WAL_CORRUPT);
-    Wal_free(log);
+    Wal_free(&log);
     regionFile();
     const u8 bad = 1u;
     poke(REGION_OFFSET + WAL_HEADER_BYTES + 40u, &bad, 1u);
     log = Wal_3(path, REGION_OFFSET, REGION_CAPACITY);
     assert(Wal_code(log) == WAL_CORRUPT && !Wal_isOpen(log));
-    Wal_free(log);
+    Wal_free(&log);
     assert(unlink(path) == 0);
 }
 
 static i32 suite_wal() {
-    Wal *closed = Wal_0();
-    assert(closed != nullptr && !Wal_isOpen(closed));
+    Wal closed = Wal_0();
+    assert(closed.pointer != nullptr && !Wal_isOpen(closed));
     assert(Wal_append(closed, WAL_OP_INSERT, (const u8*) "x", 1u, nullptr) == WAL_CLOSED);
     assert(Wal_replay(closed, nullptr, 0u, nullptr, nullptr) == WAL_CLOSED);
     assert(Wal_sync(closed) == WAL_CLOSED);
     assert(Wal_checkpoint(closed) == WAL_CLOSED);
     assert(Wal_sequence(closed) == 0u && Wal_count(closed) == 0u);
-    Wal_free(closed);
-    assert(Wal_1(nullptr) == nullptr);
-    assert(!Wal_isOpen(nullptr) && Wal_sequence(nullptr) == 0u);
+    Wal_free(&closed);
+    assert(Wal_1(nullptr).pointer == nullptr);
+    assert(!Wal_isOpen(Wal_null()) && Wal_sequence(Wal_null()) == 0u);
     Wal_free(nullptr);
 
     assert(string_equals(Wal_codeName(WAL_OK), "ok"));
@@ -1850,8 +1853,8 @@ static i32 suite_wal() {
     assert(string_equals(Wal_codeName((WalCode) 77), "unknown"));
 
     makePath();
-    Wal *log = Wal_1(path);
-    assert(log != nullptr && Wal_isOpen(log));
+    Wal log = Wal_1(path);
+    assert(log.pointer != nullptr && Wal_isOpen(log));
     assert(Wal_code(log) == WAL_OK);
     assert(string_equals(Wal_path(log), path));
     assert(Wal_sequence(log) == 0u && Wal_count(log) == 0u);
@@ -1878,10 +1881,10 @@ static i32 suite_wal() {
 
     assert(Wal_sync(log) == WAL_OK);
     assert(Wal_code(log) == WAL_OK);
-    Wal_free(log);
+    Wal_free(&log);
 
-    Wal *reopened = Wal_1(path);
-    assert(reopened != nullptr && Wal_isOpen(reopened));
+    Wal reopened = Wal_1(path);
+    assert(reopened.pointer != nullptr && Wal_isOpen(reopened));
     assert(Wal_sequence(reopened) == 4u && Wal_count(reopened) == 4u);
     assert(!Wal_tailTorn(reopened));
 
@@ -1903,23 +1906,23 @@ static i32 suite_wal() {
     assert(Wal_append(reopened, WAL_OP_INSERT, (const u8*) "0123456789", 10u, nullptr) == WAL_OK);
     u8 tiny[4];
     assert(Wal_replay(reopened, tiny, sizeof tiny, collect, nullptr) == WAL_INVALID);
-    Wal_free(reopened);
+    Wal_free(&reopened);
 
     static const u8 torn[7] = { 'V', 'E', 'X', 'W', 1u, 0u, 0u };
     appendRaw(torn, sizeof torn);
-    Wal *tornLog = Wal_1(path);
-    assert(tornLog != nullptr);
+    Wal tornLog = Wal_1(path);
+    assert(tornLog.pointer != nullptr);
     assert(Wal_tailTorn(tornLog));
     assert(Wal_sequence(tornLog) == 5u && Wal_count(tornLog) == 5u);
     assert(Wal_code(tornLog) == WAL_TRUNCATED);
     resetSeen();
     assert(Wal_replay(tornLog, scratch, sizeof scratch, collect, nullptr) == WAL_TRUNCATED);
     assert(seenCount == 5u);
-    Wal_free(tornLog);
+    Wal_free(&tornLog);
 
     assert(truncate(path, afterThree) == 0);
-    Wal *clean = Wal_1(path);
-    assert(clean != nullptr && !Wal_tailTorn(clean));
+    Wal clean = Wal_1(path);
+    assert(clean.pointer != nullptr && !Wal_tailTorn(clean));
     assert(Wal_sequence(clean) == 3u && Wal_count(clean) == 3u);
     assert(Wal_sync(clean) == WAL_OK);
     assert(Wal_checkpoint(clean) == WAL_OK);
@@ -1928,16 +1931,16 @@ static i32 suite_wal() {
     assert(Wal_append(clean, WAL_OP_INSERT, (const u8*) "delta", 5u, &third) == WAL_OK);
     assert(third == 4u);
     assert(Wal_sync(clean) == WAL_OK);
-    Wal_free(clean);
+    Wal_free(&clean);
 
-    Wal *afterCheckpoint = Wal_1(path);
-    assert(afterCheckpoint != nullptr);
+    Wal afterCheckpoint = Wal_1(path);
+    assert(afterCheckpoint.pointer != nullptr);
     assert(Wal_baseSequence(afterCheckpoint) == 3u && Wal_sequence(afterCheckpoint) == 4u);
     assert(Wal_count(afterCheckpoint) == 1u);
     resetSeen();
     assert(Wal_replay(afterCheckpoint, scratch, sizeof scratch, collect, nullptr) == WAL_OK);
     assert(seenCount == 1u && seenSeq[0] == 4u && memcmp(seenPayload[0], "delta", 5u) == 0);
-    Wal_free(afterCheckpoint);
+    Wal_free(&afterCheckpoint);
 
     assert(fileSize() > (i64) (WAL_HEADER_BYTES + WAL_RECORD_FIXED));
     u8 flipped[1];
@@ -1951,22 +1954,22 @@ static i32 suite_wal() {
     flipped[0] ^= 0x5Au;
     poke(WAL_HEADER_BYTES + WAL_RECORD_FIXED, flipped, 1u);
 
-    Wal *corrupt = Wal_1(path);
-    assert(corrupt != nullptr);
+    Wal corrupt = Wal_1(path);
+    assert(corrupt.pointer != nullptr);
     assert(Wal_code(corrupt) == WAL_CORRUPT);
     assert(Wal_replay(corrupt, scratch, sizeof scratch, collect, nullptr) == WAL_CORRUPT);
-    Wal_free(corrupt);
+    Wal_free(&corrupt);
 
     static const u8 badMagic[4] = { 0u, 0u, 0u, 0u };
     poke(0u, badMagic, sizeof badMagic);
-    Wal *badHeader = Wal_1(path);
-    assert(badHeader != nullptr);
+    Wal badHeader = Wal_1(path);
+    assert(badHeader.pointer != nullptr);
     assert(Wal_code(badHeader) == WAL_CORRUPT);
-    Wal_free(badHeader);
+    Wal_free(&badHeader);
 
     makePath();
-    Wal *finalWal = Wal_1(path);
-    assert(finalWal != nullptr);
+    Wal finalWal = Wal_1(path);
+    assert(finalWal.pointer != nullptr);
     utf8 text[96];
     bool truncated = true;
     assert(Wal_toString(finalWal, text, sizeof text, &truncated));
@@ -1980,7 +1983,7 @@ static i32 suite_wal() {
     assert(!Wal_toString(finalWal, tinyText, sizeof tinyText, &truncated));
     assert(truncated);
     assert(!Wal_toStringStruct(finalWal, nullptr, 0u, nullptr));
-    Wal_free(finalWal);
+    Wal_free(&finalWal);
     assert(unlink(path) == 0);
 
     regionCases();
@@ -2536,17 +2539,17 @@ static u32 codeAt(const TestSecretContext *context, u64 seconds) {
 }
 
 static i32 suite_service() {
-    CHECK(HeadlessService_getPasswordIterations(nullptr) == 0u);
-    CHECK(!HeadlessService_setPasswordIterations(nullptr, PASSWORD_ITERATIONS_MIN));
-    HeadlessService *emptyService = HeadlessService();
-    CHECK(emptyService != nullptr);
-    if (emptyService != nullptr) {
+    CHECK(HeadlessService_getPasswordIterations(HeadlessService_null()) == 0u);
+    CHECK(!HeadlessService_setPasswordIterations(HeadlessService_null(), PASSWORD_ITERATIONS_MIN));
+    HeadlessService emptyService = HeadlessService();
+    CHECK(emptyService.pointer != nullptr);
+    if (emptyService.pointer != nullptr) {
         CHECK(!HeadlessService_isAcceptingRequests(emptyService));
         CHECK(!HeadlessService_isRequestAllowed(emptyService));
         CHECK(HeadlessService_getPasswordIterations(emptyService) == PASSWORD_ITERATIONS_DEFAULT);
         utf8 projection[256];
         bool truncated = true;
-        CHECK(HeadlessService_toString(nullptr, projection, sizeof projection, &truncated));
+        CHECK(HeadlessService_toString(HeadlessService_null(), projection, sizeof projection, &truncated));
         CHECK(!truncated && string_equals(projection, "nullptr"));
         CHECK(HeadlessService_toString(emptyService, projection, sizeof projection, &truncated));
         CHECK(!truncated && string_contains(projection, "HeadlessService{closed}"));
@@ -2555,9 +2558,9 @@ static i32 suite_service() {
         CHECK(!truncated && string_contains(projection, "passwordIterations:"));
         CHECK(!HeadlessService_toString(emptyService, projection, 1u, &truncated));
         CHECK(truncated);
-        HeadlessService_free(emptyService);
+        HeadlessService_free(&emptyService);
     }
-    CHECK(HeadlessService_1(nullptr) == nullptr);
+    CHECK(HeadlessService_1(nullptr).pointer == nullptr);
 
     utf8 directory[] = "/tmp/darkbase-headless-XXXXXX";
     CHECK(mkdtemp(directory) != nullptr);
@@ -2570,9 +2573,9 @@ static i32 suite_service() {
         return EXIT_FAILURE;
 
     TestSecretContext secrets = {0};
-    HeadlessService *service = HeadlessService(databasePath);
-    CHECK(service != nullptr);
-    if (service == nullptr)
+    HeadlessService service = HeadlessService(databasePath);
+    CHECK(service.pointer != nullptr);
+    if (service.pointer == nullptr)
         return EXIT_FAILURE;
     CHECK(HeadlessService_getPasswordIterations(service) == PASSWORD_ITERATIONS_DEFAULT);
     CHECK(!HeadlessService_setPasswordIterations(service, PASSWORD_ITERATIONS_MIN - 1u));
@@ -2609,11 +2612,11 @@ static i32 suite_service() {
         codeAt(&secrets, nextTime), nextTime));
     CHECK(HeadlessService_setAcceptRequests(service, false));
     CHECK(!HeadlessService_isRequestAllowed(service));
-    HeadlessService_free(service);
+    HeadlessService_free(&service);
 
     service = HeadlessService(databasePath);
-    CHECK(service != nullptr);
-    if (service != nullptr) {
+    CHECK(service.pointer != nullptr);
+    if (service.pointer != nullptr) {
         CHECK(HeadlessService_setPasswordIterations(service, PASSWORD_ITERATIONS_MIN));
         setupLength = SIZE_MAX;
         CHECK(HeadlessService_start(service, secretStore, secretLoad, secretRemove,
@@ -2637,7 +2640,7 @@ static i32 suite_service() {
             CHECK(!HeadlessService_changeAdminPassword(service, "correct horse battery",
                 "correct horse battery staple", codeAt(&secrets, nowSeconds)));
         }
-        HeadlessService_free(service);
+        HeadlessService_free(&service);
     }
 
     memset(&secrets, 0, sizeof secrets);
@@ -2699,21 +2702,21 @@ static fn readAt(string path, i64 offset, any data, bytes length) {
     assert(fclose(file) == 0);
 }
 
-static Store *create(string path) {
-    Store *store = Store_4(path, TEST_RESERVATION, TEST_PAGE, TEST_JOURNAL);
-    assert(store != nullptr && Store_isOpen(store));
+static Store create(string path) {
+    Store store = Store_4(path, TEST_RESERVATION, TEST_PAGE, TEST_JOURNAL);
+    assert(store.pointer != nullptr && Store_isOpen(store));
     return store;
 }
 
 static fn committedWalLengthMutation() {
     utf8 path[1024];
     s_store_adversarial_fixture(path);
-    Store *store = create(path);
+    Store store = create(path);
     u32 id = 0u;
     const u8 payload[] = "committed record";
     assert(Store_add(store, PAGE_KIND_LEAF, payload, sizeof payload, &id) == STORE_OK);
     assert(id == 1u);
-    Store_free(store);
+    Store_free(&store);
 
     const i64 lengthOffset = (i64) TEST_PAGE + (i64) WAL_HEADER_BYTES +
                               (i64) WAL_COMMIT_BYTES + 16L;
@@ -2723,14 +2726,14 @@ static fn committedWalLengthMutation() {
     --recordedLength;
     writeAt(path, lengthOffset, &recordedLength, sizeof recordedLength);
 
-    assert(Store_1(path) == nullptr);
+    assert(Store_1(path).pointer == nullptr);
     assert(unlink(path) == 0);
 }
 
 static fn livePageDamageAndRecovery() {
     utf8 path[1024];
     s_store_adversarial_fixture(path);
-    Store *store = create(path);
+    Store store = create(path);
     const u8 original[] = "redo repairs the damaged page";
     u32 id = 0u;
     assert(Store_add(store, PAGE_KIND_LEAF, original, sizeof original, &id) == STORE_OK);
@@ -2749,10 +2752,10 @@ static fn livePageDamageAndRecovery() {
     for (bytes i = 0u; i < sizeof destination; ++i)
         assert(destination[i] == 0xA5u);
     assert(length == 0x12345678u && kind == 0x87654321u && truncated);
-    Store_free(store);
+    Store_free(&store);
 
     store = Store_1(path);
-    assert(store != nullptr && Store_sequence(store) == 1u && Store_pageCount(store) == 1u);
+    assert(store.pointer != nullptr && Store_sequence(store) == 1u && Store_pageCount(store) == 1u);
     memset(destination, 0xA5, sizeof destination);
     length = 0u;
     kind = 0u;
@@ -2762,14 +2765,14 @@ static fn livePageDamageAndRecovery() {
     assert(!truncated && length == sizeof original && kind == PAGE_KIND_LEAF);
     assert(memcmp(destination, original, sizeof original) == 0);
     assert(destination[sizeof original] == 0xA5u);
-    Store_free(store);
+    Store_free(&store);
     assert(unlink(path) == 0);
 }
 
 static fn rejectedReadPreservesOutputs() {
     utf8 path[1024];
     s_store_adversarial_fixture(path);
-    Store *store = create(path);
+    Store store = create(path);
     const u8 payload[] = "out-parameters";
     u32 id = 0u;
     assert(Store_add(store, PAGE_KIND_LEAF, payload, sizeof payload, &id) == STORE_OK);
@@ -2806,29 +2809,29 @@ static fn rejectedReadPreservesOutputs() {
         assert(length == 0x11223344u && kind == 0x55667788u && truncated);
     }
 
-    Store_free(store);
+    Store_free(&store);
     assert(unlink(path) == 0);
 }
 
 static fn malformedBootstrapAdmission() {
     utf8 path[1024];
     s_store_adversarial_fixture(path);
-    Store *store = create(path);
-    Store_free(store);
+    Store store = create(path);
+    Store_free(&store);
 
     u8 nonzero = 1u;
     writeAt(path, (i64) PAGE_HEADER_BYTES + 40L, &nonzero, sizeof nonzero);
-    assert(Store_1(path) == nullptr);
+    assert(Store_1(path).pointer == nullptr);
     assert(unlink(path) == 0);
 
     s_store_adversarial_fixture(path);
     store = create(path);
-    Store_free(store);
+    Store_free(&store);
 
     u8 pageBytes[TEST_PAGE];
     readAt(path, 0L, pageBytes, sizeof pageBytes);
-    Page *page = Page_2(pageBytes, TEST_PAGE);
-    assert(page != nullptr && Page_load(page) == PAGE_OK);
+    Page page = Page_2(pageBytes, TEST_PAGE);
+    assert(page.pointer != nullptr && Page_load(page) == PAGE_OK);
     u8 bootstrap[STORE_BOOTSTRAP_BYTES];
     memcpy(bootstrap, Page_payloadOf(page), sizeof bootstrap);
     u32 unsupportedVersion = STORE_FORMAT_VERSION + 1u;
@@ -2836,9 +2839,9 @@ static fn malformedBootstrapAdmission() {
     assert(Page_format(page, 0u, PAGE_KIND_CATALOG) == PAGE_OK);
     assert(Page_append(page, bootstrap, sizeof bootstrap) == PAGE_OK);
     assert(Page_seal(page) == PAGE_OK);
-    Page_free(page);
+    Page_free(&page);
     writeAt(path, 0L, pageBytes, sizeof pageBytes);
-    assert(Store_1(path) == nullptr);
+    assert(Store_1(path).pointer == nullptr);
     assert(unlink(path) == 0);
 }
 
@@ -2885,8 +2888,7 @@ static u32 s_store_fixtureId;
 #ifdef STORE_FAULT_TESTS
 /**
  * Compile-time substitution ONLY in Store's test object. The real production
- * source contains no fault switch; these wrappers delegate to the actual R2/Wal
- * functions except for the one explicitly armed next failure.
+ * source contains no fault switch; these wrappers delegate to the actual R2/Wal functions except for the one explicitly armed next failure.
  */
 static u32 fault;
 u32 StoreTest_mapWrite(ReGrowableMappedFile *owner, bytes offset, const u8 *src, bytes length) {
@@ -2901,11 +2903,11 @@ u32 StoreTest_mapGrow(ReGrowableMappedFile *owner, bytes length) {
     if (fault == 3u) { fault = 0u; return 2u; }
     return re_gmap_grow_to(owner, length);
 }
-WalCode StoreTest_walAppend(Wal *owner, u32 op, const u8 *src, u32 length, u64 *sequence) {
+WalCode StoreTest_walAppend(Wal owner, u32 op, const u8 *src, u32 length, u64 *sequence) {
     if (fault == 4u) { fault = 0u; return WAL_IO; }
     return Wal_append(owner, op, src, length, sequence);
 }
-WalCode StoreTest_walSync(Wal *owner) {
+WalCode StoreTest_walSync(Wal owner) {
     if (fault == 5u) { fault = 0u; return WAL_IO; }
     return Wal_sync(owner);
 }
@@ -2916,7 +2918,7 @@ static fn s_store_fixture(utf8 path[1024]) {
     assert(n > 0 && n < 1024);
 }
 
-static fn readEquals(Store *store, u32 id, const u8 *expected, u32 length) {
+static fn readEquals(Store store, u32 id, const u8 *expected, u32 length) {
     u8 bytes[TEST_PAGE];
     memset(bytes, 0xCC, sizeof bytes);
     u32 actual = UINT32_MAX, kind = UINT32_MAX;
@@ -2936,16 +2938,16 @@ static fn crashObserver(any context, u32 phase) {
 static fn lifecycle() {
     utf8 path[1024];
     s_store_fixture(path);
-    assert(Store_1(path) == nullptr);
-    Store *store = Store(path, TEST_RESERVATION, TEST_PAGE, TEST_JOURNAL);
-    assert(store != nullptr && Store_isOpen(store) && !Store_isBlocked(store));
+    assert(Store_1(path).pointer == nullptr);
+    Store store = Store(path, TEST_RESERVATION, TEST_PAGE, TEST_JOURNAL);
+    assert(store.pointer != nullptr && Store_isOpen(store) && !Store_isBlocked(store));
     assert(Store_pageSize(store) == TEST_PAGE && Store_reserved(store) == TEST_RESERVATION);
     assert(Store_journalBytes(store) == TEST_JOURNAL && Store_pageCount(store) == 0u);
     assert(Store_sequence(store) == 0u && Store_freeHead(store) == 0u);
     assert(Store_exhaustionCount(store) == 0u);
     struct stat st;
     assert(stat(path, &st) == 0 && st.st_size == TEST_RESERVATION);
-    assert(Store_4(path, TEST_RESERVATION, TEST_PAGE, TEST_JOURNAL) == nullptr);
+    assert(Store_4(path, TEST_RESERVATION, TEST_PAGE, TEST_JOURNAL).pointer == nullptr);
     u8 payload[TEST_PAGE - PAGE_HEADER_BYTES];
     for (bytes i = 0u; i < sizeof payload; ++i)
         payload[i] = (u8) (i * 13u);
@@ -2992,9 +2994,9 @@ static fn lifecycle() {
     assert(!Store_toString(store, text, 2u, &cut) && cut && text[1] == '\0');
     assert(!Store_toStringStruct(store, nullptr, 0u, &cut) && cut);
     sequence = Store_sequence(store);
-    Store_free(store);
+    Store_free(&store);
     store = Store(path);
-    assert(store != nullptr && Store_sequence(store) == sequence);
+    assert(store.pointer != nullptr && Store_sequence(store) == sequence);
     assert(Store_pageCount(store) == TEST_LIVE_PAGES);
     readEquals(store, ids[0], (const u8*) "changed", 7u);
     readEquals(store, ids[1], (const u8*) "reused", 6u);
@@ -3004,14 +3006,14 @@ static fn lifecycle() {
     }
     assert(Store_page_release(store, ids[2]) == STORE_OK);
     assert(Store_page_release(store, ids[3]) == STORE_OK);
-    Store_free(store);
+    Store_free(&store);
     store = Store(path);
-    assert(store != nullptr && Store_freeHead(store) == ids[3]);
+    assert(store.pointer != nullptr && Store_freeHead(store) == ids[3]);
     assert(Store_add(store, PAGE_KIND_LEAF, nullptr, 0u, &out) == STORE_OK && out == ids[3]);
     assert(Store_add(store, PAGE_KIND_LEAF, nullptr, 0u, &out) == STORE_OK && out == ids[2]);
     readEquals(store, out, (const u8*) "", 0u);
     assert(Store_freeHead(store) == 0u);
-    Store_free(store);
+    Store_free(&store);
     assert(unlink(path) == 0);
 }
 
@@ -3019,8 +3021,8 @@ static fn boundedResources() {
     utf8 path[1024];
     s_store_fixture(path);
     bytes journal = 8192u;
-    Store *store = Store_4(path, journal + TEST_PAGE * 3u, TEST_PAGE, journal);
-    assert(store != nullptr);
+    Store store = Store_4(path, journal + TEST_PAGE * 3u, TEST_PAGE, journal);
+    assert(store.pointer != nullptr);
     u32 a = 0u, b = 0u, out = UINT32_MAX;
     assert(Store_add(store, PAGE_KIND_LEAF, (const u8*) "A", 1u, &a) == STORE_OK);
     assert(Store_add(store, PAGE_KIND_LEAF, (const u8*) "B", 1u, &b) == STORE_OK);
@@ -3033,41 +3035,41 @@ static fn boundedResources() {
     assert(Store_add(store, PAGE_KIND_LEAF, (const u8*) "C", 1u, &out) == STORE_OK && out == a);
     assert(Store_add(store, PAGE_KIND_LEAF, nullptr, 0u, &out) == STORE_FULL);
     assert(Store_exhaustionCount(store) == 3u);
-    Store_free(store);
+    Store_free(&store);
     store = Store_1(path);
-    assert(store != nullptr && Store_exhaustionCount(store) == 0u);
+    assert(store.pointer != nullptr && Store_exhaustionCount(store) == 0u);
     readEquals(store, a, (const u8*) "C", 1u);
-    Store_free(store);
+    Store_free(&store);
     assert(unlink(path) == 0);
     s_store_fixture(path);
     store = Store_4(path, 16384u, TEST_PAGE, TEST_PAGE * 2u);
-    assert(store != nullptr);
+    assert(store.pointer != nullptr);
     assert(Store_add(store, PAGE_KIND_LEAF, (const u8*) "retained", 8u, &a) == STORE_OK);
     assert(Store_page_write(store, a, PAGE_KIND_LEAF, (const u8*) "NO", 2u) == STORE_FULL);
     assert(Store_page_write(store, a, PAGE_KIND_LEAF, (const u8*) "NO", 2u) == STORE_FULL);
     assert(Store_exhaustionCount(store) == 2u && Store_sequence(store) == 1u);
     readEquals(store, a, (const u8*) "retained", 8u);
-    Store_free(store);
+    Store_free(&store);
     store = Store_1(path);
-    assert(store != nullptr);
+    assert(store.pointer != nullptr);
     readEquals(store, a, (const u8*) "retained", 8u);
-    Store_free(store);
+    Store_free(&store);
     assert(unlink(path) == 0);
 }
 
 static fn interruptedCommit(u32 phase) {
     utf8 path[1024];
     s_store_fixture(path);
-    Store *store = Store_4(path, TEST_RESERVATION, TEST_PAGE, TEST_JOURNAL);
-    assert(store != nullptr);
+    Store store = Store_4(path, TEST_RESERVATION, TEST_PAGE, TEST_JOURNAL);
+    assert(store.pointer != nullptr);
     u32 id = 0u;
     assert(Store_add(store, PAGE_KIND_LEAF, (const u8*) "old", 3u, &id) == STORE_OK);
-    Store_free(store);
+    Store_free(&store);
     pid_t child = fork();
     assert(child >= 0);
     if (child == 0) {
-        Store *writer = Store_1(path);
-        assert(writer != nullptr);
+        Store writer = Store_1(path);
+        assert(writer.pointer != nullptr);
         Store_setCommitObserver(writer, crashObserver, &phase);
         assert(Store_getCommitObserver(writer) == crashObserver && Store_getObserverContext(writer) == &phase);
         (discard) Store_page_write(writer, id, PAGE_KIND_LEAF, (const u8*) "durable-redo", 12u);
@@ -3081,68 +3083,68 @@ static fn interruptedCommit(u32 phase) {
     u8 torn[TEST_PAGE] = {0};
     assert(fwrite(torn, 1u, sizeof torn, raw) == sizeof torn && fclose(raw) == 0);
     store = Store_1(path);
-    assert(store != nullptr && Store_sequence(store) == 2u);
+    assert(store.pointer != nullptr && Store_sequence(store) == 2u);
     readEquals(store, id, (const u8*) "durable-redo", 12u);
     assert(Store_page_write(store, id, PAGE_KIND_LEAF, (const u8*) "retry", 5u) == STORE_OK);
-    Store_free(store);
+    Store_free(&store);
     store = Store_1(path);
-    assert(store != nullptr && Store_sequence(store) == 3u);
+    assert(store.pointer != nullptr && Store_sequence(store) == 3u);
     readEquals(store, id, (const u8*) "retry", 5u);
-    Store_free(store);
+    Store_free(&store);
     assert(unlink(path) == 0);
 }
 
 static fn invalidAdmission() {
     utf8 path[1024];
     s_store_fixture(path);
-    assert(Store_4(nullptr, 4096u, TEST_PAGE, 1024u) == nullptr);
-    assert(Store_4(path, 4096u, 513u, 1024u) == nullptr);
-    assert(Store_4(path, 4096u, TEST_PAGE, 0u) == nullptr);
-    assert(Store_4(path, SIZE_MAX, TEST_PAGE, 1024u) == nullptr);
-    assert(Store_1(nullptr) == nullptr && Store_1("") == nullptr);
+    assert(Store_4(nullptr, 4096u, TEST_PAGE, 1024u).pointer == nullptr);
+    assert(Store_4(path, 4096u, 513u, 1024u).pointer == nullptr);
+    assert(Store_4(path, 4096u, TEST_PAGE, 0u).pointer == nullptr);
+    assert(Store_4(path, SIZE_MAX, TEST_PAGE, 1024u).pointer == nullptr);
+    assert(Store_1(nullptr).pointer == nullptr && Store_1("").pointer == nullptr);
     assert(access(path, F_OK) != 0);
-    Store *zero = Store_zero();
-    assert(zero != nullptr && !Store_isOpen(zero));
+    Store zero = Store_zero();
+    assert(zero.pointer != nullptr && !Store_isOpen(zero));
     u32 id = 99u;
     assert(Store_add(zero, PAGE_KIND_LEAF, nullptr, 0u, &id) == STORE_CLOSED && id == 99u);
     assert(Store_sync(zero) == STORE_CLOSED);
-    Store_free(zero);
+    Store_free(&zero);
     zero = Store();
-    Store_free(zero);
+    Store_free(&zero);
     Store_free(nullptr);
-    assert(!Store_isOpen(nullptr) && !Store_isBlocked(nullptr));
-    assert(Store_code(nullptr) == STORE_CLOSED && Store_pageSize(nullptr) == 0u);
-    assert(Store_pageCount(nullptr) == 0u && Store_freeHead(nullptr) == 0u);
-    assert(Store_reserved(nullptr) == 0u && Store_journalBytes(nullptr) == 0u);
-    assert(Store_sequence(nullptr) == 0u && Store_exhaustionCount(nullptr) == 0u);
-    Store_setCommitObserver(nullptr, nullptr, nullptr);
-    assert(Store_getCommitObserver(nullptr) == nullptr && Store_getObserverContext(nullptr) == nullptr);
+    assert(!Store_isOpen(Store_null()) && !Store_isBlocked(Store_null()));
+    assert(Store_code(Store_null()) == STORE_CLOSED && Store_pageSize(Store_null()) == 0u);
+    assert(Store_pageCount(Store_null()) == 0u && Store_freeHead(Store_null()) == 0u);
+    assert(Store_reserved(Store_null()) == 0u && Store_journalBytes(Store_null()) == 0u);
+    assert(Store_sequence(Store_null()) == 0u && Store_exhaustionCount(Store_null()) == 0u);
+    Store_setCommitObserver(Store_null(), nullptr, nullptr);
+    assert(Store_getCommitObserver(Store_null()) == nullptr && Store_getObserverContext(Store_null()) == nullptr);
     utf8 text[64];
     bool cut = true;
-    assert(Store_toString(nullptr, text, sizeof text, &cut) && !cut && string_equals(text, "nullptr"));
-    assert(Store_toStringStruct(nullptr, text, sizeof text, &cut) && string_equals(text, "nullptr"));
+    assert(Store_toString(Store_null(), text, sizeof text, &cut) && !cut && string_equals(text, "nullptr"));
+    assert(Store_toStringStruct(Store_null(), text, sizeof text, &cut) && string_equals(text, "nullptr"));
     for (i32 i = STORE_OK; i <= STORE_TRUNCATED; ++i)
         assert(!string_equals(Store_codeName((StoreCode) i), "unknown"));
     assert(string_equals(Store_codeName((StoreCode) 99), "unknown"));
     s_store_fixture(path);
-    Store *store = Store_4(path, TEST_RESERVATION, TEST_PAGE, TEST_JOURNAL);
-    assert(store != nullptr);
-    Store_free(store);
+    Store store = Store_4(path, TEST_RESERVATION, TEST_PAGE, TEST_JOURNAL);
+    assert(store.pointer != nullptr);
+    Store_free(&store);
     FILE *raw = fopen(path, "r+b.sh");
     assert(raw != nullptr && fseek(raw, PAGE_HEADER_BYTES + 8u, SEEK_SET) == 0);
     assert(fputc(99, raw) != EOF && fclose(raw) == 0);
-    assert(Store_1(path) == nullptr);
+    assert(Store_1(path).pointer == nullptr);
     assert(unlink(path) == 0);
 }
 
 static fn forgedBaseline() {
     utf8 path[1024];
     s_store_fixture(path);
-    Store *store = Store_4(path, TEST_RESERVATION, TEST_PAGE, TEST_JOURNAL);
-    assert(store != nullptr);
+    Store store = Store_4(path, TEST_RESERVATION, TEST_PAGE, TEST_JOURNAL);
+    assert(store.pointer != nullptr);
     u32 id = 0u;
     assert(Store_add(store, PAGE_KIND_LEAF, (const u8*) "baseline", 8u, &id) == STORE_OK);
-    Store_free(store);
+    Store_free(&store);
     FILE *raw = fopen(path, "r+b.sh");
     assert(raw != nullptr && fseek(raw, TEST_PAGE, SEEK_SET) == 0);
     u8 header[WAL_HEADER_BYTES];
@@ -3160,7 +3162,7 @@ static fn forgedBaseline() {
     memcpy(record + sizeof record - 4u, &crc, sizeof crc);
     assert(fseek(raw, TEST_PAGE + WAL_HEADER_BYTES, SEEK_SET) == 0);
     assert(fwrite(record, 1u, sizeof record, raw) == sizeof record && fclose(raw) == 0);
-    assert(Store_1(path) == nullptr);
+    assert(Store_1(path).pointer == nullptr);
     assert(unlink(path) == 0);
 }
 
@@ -3169,8 +3171,8 @@ static fn uncertainIO() {
     for (u32 stage = 1u; stage <= 5u; ++stage) {
         utf8 path[1024];
         s_store_fixture(path);
-        Store *store = Store_4(path, TEST_RESERVATION, TEST_PAGE, TEST_JOURNAL);
-        assert(store != nullptr);
+        Store store = Store_4(path, TEST_RESERVATION, TEST_PAGE, TEST_JOURNAL);
+        assert(store.pointer != nullptr);
         u32 id = 0u, out = UINT32_MAX;
         assert(Store_add(store, PAGE_KIND_LEAF, (const u8*) "survivor", 8u, &id) == STORE_OK);
         fault = stage;
@@ -3178,9 +3180,9 @@ static fn uncertainIO() {
         assert(fault == 0u && out == UINT32_MAX && Store_isBlocked(store));
         assert(Store_add(store, PAGE_KIND_LEAF, nullptr, 0u, &out) == STORE_RECOVERY_REQUIRED);
         assert(Store_page_write(store, id, PAGE_KIND_LEAF, nullptr, 0u) == STORE_RECOVERY_REQUIRED);
-        Store_free(store);
+        Store_free(&store);
         store = Store_1(path);
-        assert(store != nullptr && !Store_isBlocked(store));
+        assert(store.pointer != nullptr && !Store_isBlocked(store));
         readEquals(store, id, (const u8*) "survivor", 8u);
         if (stage == 4u)
             assert(Store_pageCount(store) == 1u && Store_sequence(store) == 1u);
@@ -3189,7 +3191,7 @@ static fn uncertainIO() {
             readEquals(store, 2u, (const u8*) "uncertain", 9u);
         }
         assert(Store_add(store, PAGE_KIND_LEAF, (const u8*) "retry", 5u, &out) == STORE_OK);
-        Store_free(store);
+        Store_free(&store);
         assert(unlink(path) == 0);
     }
 }

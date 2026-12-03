@@ -63,7 +63,7 @@
  * STRUCT FIELDS (Mirroring database/database.h):
  * ----------------------------------------------------------------------------
  *   Database {
- *     ChunkedList *entities;           // DbEntity rows
+ *     ChunkedList entities;           // DbEntity rows
  *     u32 chunkBytes;             // leaf budget for per-entity row lists
  *     i32 lastCode;                // last DATABASE_* code
  *     utf8 lastError[DB_ERROR_MESSAGE_MAX]; // last rejection text
@@ -84,11 +84,11 @@
  *     u32 owned;       // 1 = every row is Database-owned
  *     u32 pad;         // explicit padding
  *     Struct *schema;       // borrowed reflection layout (the entity)
- *     ChunkedList *rows;    // row pointers (any); stable addresses
+ *     ChunkedList rows;    // row pointers (any); stable addresses
  *     utf8 indexField[24];  // folded indexed field name ("" = no index declared)
  *     u32 indexOffset; // in-row byte offset of the indexed span
  *     u32 indexDirty;  // 1 = the row list changed since the last rebuild
- *     ChunkedList *indexRecords; // DbIndexRecord rows, key-sorted
+ *     ChunkedList indexRecords; // DbIndexRecord rows, key-sorted
  *   }
  * PRIVATE HELPER RECORD:
  *   DbIndexRecord {
@@ -103,8 +103,8 @@
  *   }
  *   DbLoadStage {
  *     DbEntity *entity;       // target untouched entity during staged loading
- *     ChunkedList *rows;      // temporary complete owned-row list
- *     ChunkedList *indexRecords; // persisted records re-pointed at the staged rows
+ *     ChunkedList rows;      // temporary complete owned-row list
+ *     ChunkedList indexRecords; // persisted records re-pointed at the staged rows
  *     utf8 indexField[24];    // persisted index definition
  *     u32 indexOffset;
  *   }
@@ -146,13 +146,13 @@
  *                             _fieldSpan
  * Public Persistence: (.h) _save, _load
  *                      _saveStore, _loadStore (caller-owned page Store)
- *   i32 Database_saveStore(Database *self, Store *store)
- *   i32 Database_loadStore(Database *self, Store *store)
- *   DatabaseCatalogEntry Database_storeCatalogEntry(Store *store, u32 index)
+ *   i32 Database_saveStore(Database self, Store store)
+ *   i32 Database_loadStore(Database self, Store store)
+ *   DatabaseCatalogEntry Database_storeCatalogEntry(Store store, u32 index)
  * Public Structured Query:
- *   DatabaseResult *Database_queryEqual(Database *self, string entity,
+ *   DatabaseResult Database_queryEqual(Database self, string entity,
  *       string field, const_any value, bytes valueLength)
- *   DatabaseResult *Database_queryInt32Range(Database *self, string entity,
+ *   DatabaseResult Database_queryInt32Range(Database self, string entity,
  *       string field, i32 minimum, i32 maximum)
  * Store catalog discovery returns a copied DatabaseCatalogEntry value; its
  * name/stride/count remain valid after Store close. A requested out-of-range
@@ -185,44 +185,52 @@
 
 
 ;;GETTER
-static inline ChunkedList *Database_entities(const Database *self)
+static inline ChunkedList Database_entities(Database self)
 {
-    return (*self).entities;
+    DatabaseData *d = self.pointer;
+    return (*d).entities;
 }
 ;;SETTER
-static inline fn Database_setEntities(Database *self, ChunkedList *entities)
+static inline fn Database_setEntities(Database self, ChunkedList entities)
 {
-    (*self).entities = entities;
+    DatabaseData *d = self.pointer;
+    (*d).entities = entities;
 }
 ;;GETTER
-static inline u32 Database_chunkBytes(const Database *self)
+static inline u32 Database_chunkBytes(Database self)
 {
-    return (*self).chunkBytes;
+    DatabaseData *d = self.pointer;
+    return (*d).chunkBytes;
 }
 ;;SETTER
-static inline fn Database_setChunkBytes(Database *self, u32 chunkBytes)
+static inline fn Database_setChunkBytes(Database self, u32 chunkBytes)
 {
-    (*self).chunkBytes = chunkBytes;
+    DatabaseData *d = self.pointer;
+    (*d).chunkBytes = chunkBytes;
 }
 ;;GETTER
-static inline i32 Database_lastCode(const Database *self)
+static inline i32 Database_lastCode(Database self)
 {
-    return (*self).lastCode;
+    DatabaseData *d = self.pointer;
+    return (*d).lastCode;
 }
 ;;SETTER
-static inline fn Database_setLastCode(Database *self, i32 code)
+static inline fn Database_setLastCode(Database self, i32 code)
 {
-    (*self).lastCode = code;
+    DatabaseData *d = self.pointer;
+    (*d).lastCode = code;
 }
 ;;GETTER
-static inline string Database_lastErrorText(const Database *self)
+static inline string Database_lastErrorText(Database self)
 {
-    return (*self).lastError;
+    DatabaseData *d = self.pointer;
+    return (*d).lastError;
 }
 ;;GETTER
-static inline utf8 *Database_lastErrorMut(Database *self)
+static inline utf8 *Database_lastErrorMut(Database self)
 {
-    return (*self).lastError;
+    DatabaseData *d = self.pointer;
+    return (*d).lastError;
 }
 ;;GETTER
 static inline string DbEntity_name(const DbEntity *e)
@@ -255,12 +263,12 @@ static inline fn DbEntity_setSchema(DbEntity *e, Struct *schema)
     (*e).schema = schema;
 }
 ;;GETTER
-static inline ChunkedList *DbEntity_rows(const DbEntity *e)
+static inline ChunkedList DbEntity_rows(const DbEntity *e)
 {
     return (*e).rows;
 }
 ;;SETTER
-static inline fn DbEntity_setRows(DbEntity *e, ChunkedList *rows)
+static inline fn DbEntity_setRows(DbEntity *e, ChunkedList rows)
 {
     (*e).rows = rows;
 }
@@ -295,12 +303,12 @@ static inline fn DbEntity_setIndexDirty(DbEntity *e, u32 dirty)
     (*e).indexDirty = dirty;
 }
 ;;GETTER
-static inline ChunkedList *DbEntity_indexRecords(const DbEntity *e)
+static inline ChunkedList DbEntity_indexRecords(const DbEntity *e)
 {
     return (*e).indexRecords;
 }
 ;;SETTER
-static inline fn DbEntity_setIndexRecords(DbEntity *e, ChunkedList *records)
+static inline fn DbEntity_setIndexRecords(DbEntity *e, ChunkedList records)
 {
     (*e).indexRecords = records;
 }
@@ -341,8 +349,8 @@ static inline fn DbIndexRecord_setRow(DbIndexRecord *r, any row)
  * Stores the latest error code and bounded message when the Database exists.
  * A null message clears the stored text; a null Database is ignored.
  */
-static fn recordError(Database *self, i32 code, string message) {
-    if (self == nullptr)
+static fn recordError(Database self, i32 code, string message) {
+    if (!self.pointer || self.pointer == FREED)
         return;
     Database_setLastCode(self, code);
     utf8 *err = Database_lastErrorMut(self);
@@ -351,7 +359,7 @@ static fn recordError(Database *self, i32 code, string message) {
         return;
     }
     bytes len = strlen(message);
-    bytes cap = sizeof(((Database) {0}).lastError);
+    bytes cap = sizeof(((DatabaseData) {0}).lastError);
     bytes copy = len < cap - 1u ? len : cap - 1u;
     memcpy(err, message, copy);
     err[copy] = '\0';
@@ -361,9 +369,9 @@ static fn recordError(Database *self, i32 code, string message) {
  * Finds an entity by its already-folded name, returning its registry index or
  * -1 when the inputs, registry, or matching entity are absent.
  */
-static i32 findEntity(const Database *self, string folded) {
-    ChunkedList *entities = self == nullptr ? nullptr : Database_entities(self);
-    if (self == nullptr || folded == nullptr || entities == nullptr)
+static i32 findEntity(Database self, string folded) {
+    ChunkedList entities = (!self.pointer || self.pointer == FREED) ? ChunkedList_zero() : Database_entities(self);
+    if (!self.pointer || self.pointer == FREED || folded == nullptr || (!entities.pointer || entities.pointer == FREED))
         return -1;
     u32 n = ChunkedList_size(entities);
     for (u32 i = 0u; i < n; i++) {
@@ -386,11 +394,11 @@ static i32 findEntity(const Database *self, string folded) {
 static fn indexDrop(DbEntity *entity) {
     if (entity == nullptr)
         return;
-    ChunkedList *records = DbEntity_indexRecords(entity);
-    if (records == nullptr)
+    ChunkedList records = DbEntity_indexRecords(entity);
+    if ((!records.pointer || records.pointer == FREED))
         return;
-    ChunkedList_free(records);
-    DbEntity_setIndexRecords(entity, nullptr);
+    (discard) ChunkedList_free(records);
+    DbEntity_setIndexRecords(entity, ChunkedList_zero());
 }
 
 /** Invalidate the records after the row list changed, keeping the definition. */
@@ -402,12 +410,12 @@ static fn indexInvalidate(DbEntity *entity) {
 }
 
 /** Borrow one record (slot(i) resolves for every i below the list's size). */
-static DbIndexRecord *indexAt(ChunkedList *records, u32 index) {
+static DbIndexRecord *indexAt(ChunkedList records, u32 index) {
     return (DbIndexRecord*) ChunkedList_slot(records, index);
 }
 
 /** Exchange two index records in place. */
-static fn indexSwap(ChunkedList *records, u32 a, u32 b) {
+static fn indexSwap(ChunkedList records, u32 a, u32 b) {
     DbIndexRecord *ra = indexAt(records, a);
     DbIndexRecord *rb = indexAt(records, b);
     DbIndexRecord kept = *ra;
@@ -416,7 +424,7 @@ static fn indexSwap(ChunkedList *records, u32 a, u32 b) {
 }
 
 /** Restore the max-heap property below root: heapsort's only primitive. */
-static fn indexSiftDown(ChunkedList *records, u32 root, u32 count) {
+static fn indexSiftDown(ChunkedList records, u32 root, u32 count) {
     while (root * 2u + 1u < count) {
         u32 child = root * 2u + 1u;
         if (child + 1u < count &&
@@ -430,7 +438,7 @@ static fn indexSiftDown(ChunkedList *records, u32 root, u32 count) {
 }
 
 /** Heapsort the records by key: O(n log n), one list, no extra allocation. */
-static fn indexSort(ChunkedList *records) {
+static fn indexSort(ChunkedList records) {
     u32 count = ChunkedList_size(records);
     for (u32 start = count / 2u; start > 0u; start--)
         indexSiftDown(records, start - 1u, count);
@@ -441,13 +449,13 @@ static fn indexSort(ChunkedList *records) {
 }
 
 /** Rebuild the key-sorted records from the live row list (cold path only). */
-static bool indexRebuild(Database *self, DbEntity *entity) {
+static bool indexRebuild(Database self, DbEntity *entity) {
     indexDrop(entity);
-    ChunkedList *rows = DbEntity_rows(entity);
+    ChunkedList rows = DbEntity_rows(entity);
     u32 count = ChunkedList_size(rows);
-    ChunkedList *records = ChunkedList_3(ID_DB_DATABASE_ROW,
+    ChunkedList records = ChunkedList_3(ID_DB_DATABASE_ROW,
         (u32) sizeof(DbIndexRecord), Database_chunkBytes(self));
-    if (records == nullptr)
+    if ((!records.pointer || records.pointer == FREED))
         return false;
     u32 offset = DbEntity_indexOffset(entity);
     for (u32 i = 0u; i < count; i++) {
@@ -455,7 +463,7 @@ static bool indexRebuild(Database *self, DbEntity *entity) {
         any row = rowSlot == nullptr ? nullptr : *((any*) rowSlot);
         u8 *slot = row == nullptr ? nullptr : ChunkedList_addSlot(records);
         if (slot == nullptr) {
-            ChunkedList_free(records);
+            (discard) ChunkedList_free(records);
             return false;
         }
         DbIndexRecord *record = (DbIndexRecord*) slot;
@@ -513,15 +521,16 @@ static DbFieldSpan resolveField(const DbEntity *entity, string fieldName) {
  * Initializes caller-provided storage and its entity registry. A zero or too-
  * small chunk budget selects the default; failure returns false.
  */
-bool Database_init(Database *self, u32 chunkBytes) {
-    if (self == nullptr)
+bool Database_init(Database self, u32 chunkBytes) {
+    DatabaseData *d = self.pointer;
+    if (!d || d == FREED)
         return false;
-    memset(self, 0, sizeof(*self));
+    memset(d, 0, sizeof(*d));
     u32 budget = chunkBytes == 0u ? VEX_CHUNKED_BYTES_DEFAULT : chunkBytes;
     if (budget < 16u)
         budget = VEX_CHUNKED_BYTES_DEFAULT;
-    ChunkedList *entities = ChunkedList_3(ID_DB_DATABASE, (u32) sizeof(DbEntity), budget);
-    if (entities == nullptr)
+    ChunkedList entities = ChunkedList_3(ID_DB_DATABASE, (u32) sizeof(DbEntity), budget);
+    if ((!entities.pointer || entities.pointer == FREED))
         return false;
     Database_setEntities(self, entities);
     Database_setChunkBytes(self, budget);
@@ -534,13 +543,16 @@ bool Database_init(Database *self, u32 chunkBytes) {
  * Allocates and initializes a Database using the requested per-entity chunk
  * budget, returning nullptr if allocation or initialization fails.
  */
-Database *Database_1(u32 chunkBytes) {
-    Database *self = (Database*) Memory_alloc(TYPE_DB_DATABASE_SINGLETON, Darkbase_arena(), sizeof(Database));
-    if (self == nullptr)
-        return nullptr;
+Database Database_1(u32 chunkBytes) {
+    DatabaseData *d = (DatabaseData*) MemoryArena_alloc(Darkbase_arena(), TYPE_DB_DATABASE_SINGLETON, sizeof(DatabaseData));
+    if (d == nullptr)
+        return Database_null();
+    Database self = Database_null();
+    self.id = TYPE_DB_DATABASE_SINGLETON;
+    self.pointer = d;
     if (!Database_init(self, chunkBytes)) {
-        Memory_free(self);
-        return nullptr;
+        (discard) Object_free(self);
+        return Database_null();
     }
     return self;
 }
@@ -548,7 +560,7 @@ Database *Database_1(u32 chunkBytes) {
 /**
  * Allocates and initializes a Database with the default chunk budget.
  */
-Database *Database_0() {
+Database Database_0() {
     return Database_1(VEX_CHUNKED_BYTES_DEFAULT);
 }
 
@@ -557,31 +569,34 @@ Database *Database_0() {
  * persistence are owned and freed, while schemas and live rows are borrowed.
  */
 fn Database_free(Database *self) {
-    if (self == nullptr)
+    if (!self)
         return;
-    ChunkedList *entities = Database_entities(self);
-    if (entities != nullptr) {
+    Database h = *self;
+    if (!h.pointer || h.pointer == FREED)
+        return;
+    ChunkedList entities = Database_entities(h);
+    if (entities.pointer && entities.pointer != FREED) {
         u32 n = ChunkedList_size(entities);
         for (u32 i = 0u; i < n; i++) {
             DbEntity *entity = (DbEntity*) ChunkedList_slot(entities, i);
-            ChunkedList *rowsList = entity == nullptr ? nullptr : DbEntity_rows(entity);
-            if (entity == nullptr || rowsList == nullptr)
+            ChunkedList rowsList = entity == nullptr ? ChunkedList_zero() : DbEntity_rows(entity);
+            if (entity == nullptr || !rowsList.pointer || rowsList.pointer == FREED)
                 continue;
             if (DbEntity_owned(entity) != 0u) {
                 u32 rows = ChunkedList_size(rowsList);
                 for (u32 r = 0u; r < rows; r++) {
                     u8 *slot = ChunkedList_slot(rowsList, r);
                     if (slot != nullptr)
-                        Memory_free(*(any*) slot);
+                        (discard) MemoryArena_free(Darkbase_arena(), *(any*) slot);
                 }
             }
             indexDrop(entity);
-            ChunkedList_free(rowsList);
+            (discard) ChunkedList_free(rowsList);
         }
-        ChunkedList_free(entities);
-        Database_setEntities(self, nullptr);
+        (discard) ChunkedList_free(entities);
+        Database_setEntities(h, ChunkedList_zero());
     }
-    Memory_free(self);
+    (discard) Object_free(*self);
 }
 
 /** CORE FUNCTIONS */
@@ -589,27 +604,27 @@ fn Database_free(Database *self) {
 /**
  * Returns the allocation's runtime type id, or zero for a null Database.
  */
-u64 Database_kind(const Database *self) {
-    if (self == nullptr)
+u64 Database_kind(Database self) {
+    if (!self.pointer || self.pointer == FREED)
         return 0u;
-    return Memory_type((any) self);
+    return Memory_type(self.pointer);
 }
 
 /**
  * Reports whether a non-null Database allocation has the requested type id.
  */
-bool Database_check(const Database *self, u64 typeId) {
-    if (self == nullptr)
+bool Database_check(Database self, u64 typeId) {
+    if (!self.pointer || self.pointer == FREED)
         return false;
-    return Memory_type((any) self) == typeId;
+    return Memory_type(self.pointer) == typeId;
 }
 
 /**
  * Registers a borrowed reflection schema under its folded name and creates an
  * empty row list. Returns its index, or -1 with a recorded/reported error.
  */
-i32 Database_define(Database *self, Struct *schema) {
-    if (self == nullptr || schema == nullptr) {
+i32 Database_define(Database self, Struct *schema) {
+    if (!self.pointer || self.pointer == FREED || schema == nullptr) {
         recordError(self, DATABASE_INVALID, "define: null database or schema");
         THROW("Database_define: null database or schema");
         return -1;
@@ -631,7 +646,7 @@ i32 Database_define(Database *self, Struct *schema) {
         THROW("Database_define: duplicate entity");
         return -1;
     }
-    ChunkedList *entities = Database_entities(self);
+    ChunkedList entities = Database_entities(self);
     u8 *slot = ChunkedList_addSlot(entities);
     if (slot == nullptr) {
         recordError(self, DATABASE_EXHAUSTED, "define: entity allocation failed");
@@ -641,9 +656,9 @@ i32 Database_define(Database *self, Struct *schema) {
     DbEntity *entity = (DbEntity*) slot;
     memcpy(DbEntity_nameMut(entity), folded, strlen(folded) + 1u);
     DbEntity_setSchema(entity, schema);
-    ChunkedList *rows = ChunkedList_3(ID_DB_DATABASE_ROW, (u32) sizeof(any), Database_chunkBytes(self));
+    ChunkedList rows = ChunkedList_3(ID_DB_DATABASE_ROW, (u32) sizeof(any), Database_chunkBytes(self));
     DbEntity_setRows(entity, rows);
-    if (rows == nullptr) {
+    if ((!rows.pointer || rows.pointer == FREED)) {
         recordError(self, DATABASE_EXHAUSTED, "define: row list allocation failed");
         THROW("Database_define: row list allocation failed");
         return -1;
@@ -651,7 +666,7 @@ i32 Database_define(Database *self, Struct *schema) {
     DbEntity_indexFieldMut(entity)[0] = '\0';
     DbEntity_setIndexOffset(entity, 0u);
     DbEntity_setIndexDirty(entity, 0u);
-    DbEntity_setIndexRecords(entity, nullptr);
+    DbEntity_setIndexRecords(entity, ChunkedList_zero());
     recordError(self, DATABASE_OK, "");
     return (i32) (ChunkedList_size(entities) - 1u);
 }
@@ -660,8 +675,8 @@ i32 Database_define(Database *self, Struct *schema) {
  * Resolves a valid entity name to its registry index, or returns -1 when the
  * Database/name is null, malformed, or not registered.
  */
-i32 Database_entityIndex(const Database *self, string entity) {
-    if (self == nullptr || entity == nullptr)
+i32 Database_entityIndex(Database self, string entity) {
+    if (!self.pointer || self.pointer == FREED || entity == nullptr)
         return -1;
     utf8 folded[DB_ENTITY_NAME_BYTES];
     if (!VariableSlot_foldName(entity, folded))
@@ -673,9 +688,9 @@ i32 Database_entityIndex(const Database *self, string entity) {
  * Returns the number of registered entities, or zero for an unavailable
  * registry.
  */
-u32 Database_entityCount(const Database *self) {
-    ChunkedList *entities = self == nullptr ? nullptr : Database_entities(self);
-    if (entities == nullptr)
+u32 Database_entityCount(Database self) {
+    ChunkedList entities = (!self.pointer || self.pointer == FREED) ? ChunkedList_zero() : Database_entities(self);
+    if ((!entities.pointer || entities.pointer == FREED))
         return 0u;
     return ChunkedList_size(entities);
 }
@@ -684,7 +699,7 @@ u32 Database_entityCount(const Database *self) {
  * Returns the borrowed schema for a registered entity, or nullptr if lookup
  * fails.
  */
-Struct *Database_schema(const Database *self, string entity) {
+Struct *Database_schema(Database self, string entity) {
     i32 index = Database_entityIndex(self, entity);
     if (index < 0)
         return nullptr;
@@ -696,8 +711,8 @@ Struct *Database_schema(const Database *self, string entity) {
  * Binds a caller-owned row pointer to a live entity and returns its row index.
  * Rejections leave the row unbound and return -1 with a recorded error.
  */
-i32 Database_insert(Database *self, string entity, any row) {
-    if (self == nullptr || entity == nullptr || row == nullptr) {
+i32 Database_insert(Database self, string entity, any row) {
+    if (!self.pointer || self.pointer == FREED || entity == nullptr || row == nullptr) {
         recordError(self, DATABASE_INVALID, "insert: null argument");
         THROW("Database_insert: null argument");
         return -1;
@@ -715,8 +730,8 @@ i32 Database_insert(Database *self, string entity, any row) {
         return -1;
     }
     DbEntity *target = (DbEntity*) ChunkedList_slot(Database_entities(self), (u32) index);
-    ChunkedList *rows = target == nullptr ? nullptr : DbEntity_rows(target);
-    if (target == nullptr || rows == nullptr) {
+    ChunkedList rows = target == nullptr ? ChunkedList_zero() : DbEntity_rows(target);
+    if (target == nullptr || (!rows.pointer || rows.pointer == FREED)) {
         recordError(self, DATABASE_ABSENT, "insert: entity unavailable");
         THROW("Database_insert: entity unavailable");
         return -1;
@@ -743,9 +758,9 @@ i32 Database_insert(Database *self, string entity, any row) {
  * or already own all its rows; rejection frees any staged copy and preserves
  * both row count and ownership mode.
  */
-i32 Database_insertOwned(Database *self, string entity, const_any rowBytes,
+i32 Database_insertOwned(Database self, string entity, const_any rowBytes,
                              bytes rowBytesLength) {
-    if (self == nullptr || entity == nullptr || rowBytes == nullptr) {
+    if (!self.pointer || self.pointer == FREED || entity == nullptr || rowBytes == nullptr) {
         recordError(self, DATABASE_INVALID, "insertOwned: null argument");
         THROW("Database_insertOwned: null argument");
         return -1;
@@ -764,8 +779,8 @@ i32 Database_insertOwned(Database *self, string entity, const_any rowBytes,
     }
     DbEntity *target = (DbEntity*) ChunkedList_slot(Database_entities(self), (u32) index);
     Struct *schema = target == nullptr ? nullptr : DbEntity_schema(target);
-    ChunkedList *rows = target == nullptr ? nullptr : DbEntity_rows(target);
-    if (target == nullptr || schema == nullptr || rows == nullptr) {
+    ChunkedList rows = target == nullptr ? ChunkedList_zero() : DbEntity_rows(target);
+    if (target == nullptr || schema == nullptr || (!rows.pointer || rows.pointer == FREED)) {
         recordError(self, DATABASE_ABSENT, "insertOwned: entity unavailable");
         THROW("Database_insertOwned: entity unavailable");
         return -1;
@@ -782,7 +797,7 @@ i32 Database_insertOwned(Database *self, string entity, const_any rowBytes,
         THROW("Database_insertOwned: cannot mix borrowed and owned rows");
         return -1;
     }
-    any copy = Memory_alloc(TYPE_DB_DATABASE_ROW_SINGLETON, Darkbase_arena(), rowBytesLength);
+    any copy = MemoryArena_alloc(Darkbase_arena(), TYPE_DB_DATABASE_ROW_SINGLETON, rowBytesLength);
     if (copy == nullptr) {
         recordError(self, DATABASE_EXHAUSTED, "insertOwned: row allocation failed");
         THROW("Database_insertOwned: row allocation failed");
@@ -791,7 +806,7 @@ i32 Database_insertOwned(Database *self, string entity, const_any rowBytes,
     memcpy(copy, rowBytes, rowBytesLength);
     u8 *slot = ChunkedList_addSlot(rows);
     if (slot == nullptr) {
-        Memory_free(copy);
+        (discard) MemoryArena_free(Darkbase_arena(), copy);
         recordError(self, DATABASE_EXHAUSTED, "insertOwned: row-list allocation failed");
         THROW("Database_insertOwned: row-list allocation failed");
         return -1;
@@ -807,13 +822,13 @@ i32 Database_insertOwned(Database *self, string entity, const_any rowBytes,
  * Returns the borrowed row pointer at an entity's index, or nullptr when the
  * entity, row list, index, or stored pointer is unavailable.
  */
-any Database_row(const Database *self, string entity, u32 index) {
+any Database_row(Database self, string entity, u32 index) {
     i32 e = Database_entityIndex(self, entity);
     if (e < 0)
         return nullptr;
     DbEntity *target = (DbEntity*) ChunkedList_slot(Database_entities(self), (u32) e);
-    ChunkedList *rows = target == nullptr ? nullptr : DbEntity_rows(target);
-    if (rows == nullptr)
+    ChunkedList rows = target == nullptr ? ChunkedList_zero() : DbEntity_rows(target);
+    if (!rows.pointer || rows.pointer == FREED)
         return nullptr;
     u8 *slot = ChunkedList_slot(rows, index);
     return slot ? *((any*) slot) : nullptr;
@@ -822,67 +837,67 @@ any Database_row(const Database *self, string entity, u32 index) {
 /**
  * Returns the number of rows bound to an entity, or zero when lookup fails.
  */
-u32 Database_count(const Database *self, string entity) {
+u32 Database_count(Database self, string entity) {
     i32 e = Database_entityIndex(self, entity);
     if (e < 0)
         return 0u;
     DbEntity *target = (DbEntity*) ChunkedList_slot(Database_entities(self), (u32) e);
-    ChunkedList *rows = target == nullptr ? nullptr : DbEntity_rows(target);
-    return rows ? ChunkedList_size(rows) : 0u;
+    ChunkedList rows = target == nullptr ? ChunkedList_zero() : DbEntity_rows(target);
+    return (rows.pointer && rows.pointer != FREED) ? ChunkedList_size(rows) : 0u;
 }
 
 /**
  * Creates a cursor over an entity's current row list; absent/unavailable
  * entities return nullptr and update the Database error state.
  */
-DatabaseResult *Database_select(Database *self, string entity) {
+DatabaseResult Database_select(Database self, string entity) {
     i32 e = Database_entityIndex(self, entity);
     if (e < 0) {
         recordError(self, DATABASE_ABSENT, "select: no such entity");
         THROW("Database_select: no such entity");
-        return nullptr;
+        return DatabaseResult_null();
     }
     DbEntity *target = (DbEntity*) ChunkedList_slot(Database_entities(self), (u32) e);
-    ChunkedList *rows = target == nullptr ? nullptr : DbEntity_rows(target);
-    if (rows == nullptr) {
+    ChunkedList rows = target == nullptr ? ChunkedList_zero() : DbEntity_rows(target);
+    if ((!rows.pointer || rows.pointer == FREED)) {
         recordError(self, DATABASE_ABSENT, "select: entity unavailable");
         THROW("Database_select: entity unavailable");
-        return nullptr;
+        return DatabaseResult_null();
     }
     recordError(self, DATABASE_OK, "");
     return DatabaseResult_1(rows);
 }
 
 /** Returns a cold exact-byte equality cursor over one admitted reflected Field. */
-DatabaseResult *Database_queryEqual(Database *self, string entityName,
+DatabaseResult Database_queryEqual(Database self, string entityName,
                                     string fieldName, const_any value,
                                     bytes valueLength) {
-    if (self == nullptr || entityName == nullptr || fieldName == nullptr ||
+    if (!self.pointer || self.pointer == FREED || entityName == nullptr || fieldName == nullptr ||
         value == nullptr || valueLength == 0u) {
         recordError(self, DATABASE_INVALID, "queryEqual: null or empty argument");
         THROW("Database_queryEqual: null or empty argument");
-        return nullptr;
+        return DatabaseResult_null();
     }
     i32 entityIndex = Database_entityIndex(self, entityName);
     if (entityIndex < 0) {
         recordError(self, DATABASE_ABSENT, "queryEqual: no such entity");
         THROW("Database_queryEqual: no such entity");
-        return nullptr;
+        return DatabaseResult_null();
     }
     DbEntity *entity = (DbEntity*) ChunkedList_slot(Database_entities(self),
                                                      (u32) entityIndex);
     Struct *schema = entity == nullptr ? nullptr : DbEntity_schema(entity);
-    ChunkedList *rows = entity == nullptr ? nullptr : DbEntity_rows(entity);
-    if (entity == nullptr || schema == nullptr || rows == nullptr) {
+    ChunkedList rows = entity == nullptr ? ChunkedList_zero() : DbEntity_rows(entity);
+    if (entity == nullptr || schema == nullptr || (!rows.pointer || rows.pointer == FREED)) {
         recordError(self, DATABASE_ABSENT, "queryEqual: entity unavailable");
         THROW("Database_queryEqual: entity unavailable");
-        return nullptr;
+        return DatabaseResult_null();
     }
     utf8 foldedField[REFLECT_FIELD_NAME_BYTES];
     if (!VariableSlot_foldName(fieldName, foldedField)) {
         recordError(self, DATABASE_INVALID, "queryEqual: invalid field name");
         THROW("Database_queryEqual: invalid field name");
-        return nullptr;
+        return DatabaseResult_null();
     }
     Field *matched = nullptr;
     u32 fieldCount = Struct_count(schema);
@@ -896,7 +911,7 @@ DatabaseResult *Database_queryEqual(Database *self, string entityName,
             if (matched != nullptr) {
                 recordError(self, DATABASE_INVALID, "queryEqual: ambiguous field name");
                 THROW("Database_queryEqual: ambiguous field name");
-                return nullptr;
+                return DatabaseResult_null();
             }
             matched = candidate;
         }
@@ -904,7 +919,7 @@ DatabaseResult *Database_queryEqual(Database *self, string entityName,
     if (matched == nullptr) {
         recordError(self, DATABASE_ABSENT, "queryEqual: no such field");
         THROW("Database_queryEqual: no such field");
-        return nullptr;
+        return DatabaseResult_null();
     }
     u32 rowSize = Struct_getSize(schema);
     u32 offset = Field_getOffset(matched);
@@ -913,77 +928,77 @@ DatabaseResult *Database_queryEqual(Database *self, string entityName,
         fieldSize > rowSize - offset) {
         recordError(self, DATABASE_INVALID, "queryEqual: field span or value size is invalid");
         THROW("Database_queryEqual: field span or value size is invalid");
-        return nullptr;
+        return DatabaseResult_null();
     }
-    ChunkedList *selected = ChunkedList_3(ID_DB_DATABASE_ROW,
+    ChunkedList selected = ChunkedList_3(ID_DB_DATABASE_ROW,
         (u32) sizeof(any), Database_chunkBytes(self));
-    if (selected == nullptr) {
+    if (!selected.pointer || selected.pointer == FREED) {
         recordError(self, DATABASE_EXHAUSTED, "queryEqual: result allocation failed");
         THROW("Database_queryEqual: result allocation failed");
-        return nullptr;
+        return DatabaseResult_null();
     }
     u32 rowCount = ChunkedList_size(rows);
     for (u32 i = 0u; i < rowCount; i++) {
         u8 *rowSlot = ChunkedList_slot(rows, i);
         any row = rowSlot == nullptr ? nullptr : *((any*) rowSlot);
         if (row == nullptr) {
-            ChunkedList_free(selected);
+            (discard) ChunkedList_free(selected);
             recordError(self, DATABASE_CORRUPT, "queryEqual: null row slot");
             THROW("Database_queryEqual: null row slot");
-            return nullptr;
+            return DatabaseResult_null();
         }
         if (memcmp((const u8*) row + offset, value, fieldSize) == 0) {
             u8 *selectedSlot = ChunkedList_addSlot(selected);
             if (selectedSlot == nullptr) {
-                ChunkedList_free(selected);
+                (discard) ChunkedList_free(selected);
                 recordError(self, DATABASE_EXHAUSTED, "queryEqual: result growth failed");
                 THROW("Database_queryEqual: result growth failed");
-                return nullptr;
+                return DatabaseResult_null();
             }
             *((any*) selectedSlot) = row;
         }
     }
-    DatabaseResult *result = DatabaseResult_2(selected, true);
-    if (result == nullptr) {
-        ChunkedList_free(selected);
+    DatabaseResult result = DatabaseResult_2(selected, true);
+    if ((!result.pointer || result.pointer == FREED)) {
+        (discard) ChunkedList_free(selected);
         recordError(self, DATABASE_EXHAUSTED, "queryEqual: cursor allocation failed");
         THROW("Database_queryEqual: cursor allocation failed");
-        return nullptr;
+        return DatabaseResult_null();
     }
     recordError(self, DATABASE_OK, "");
     return result;
 }
 
 /** Inclusive signed range scan for one exactly typed reflected int32 field. */
-DatabaseResult *Database_queryInt32Range(Database *self, string entityName,
+DatabaseResult Database_queryInt32Range(Database self, string entityName,
                                          string fieldName, i32 minimum,
                                          i32 maximum) {
-    if (self == nullptr || entityName == nullptr || fieldName == nullptr ||
+    if (!self.pointer || self.pointer == FREED || entityName == nullptr || fieldName == nullptr ||
         minimum > maximum) {
         recordError(self, DATABASE_INVALID, "queryInt32Range: invalid argument or range");
         THROW("Database_queryInt32Range: invalid argument or range");
-        return nullptr;
+        return DatabaseResult_null();
     }
     i32 entityIndex = Database_entityIndex(self, entityName);
     if (entityIndex < 0) {
         recordError(self, DATABASE_ABSENT, "queryInt32Range: no such entity");
         THROW("Database_queryInt32Range: no such entity");
-        return nullptr;
+        return DatabaseResult_null();
     }
     DbEntity *entity = (DbEntity*) ChunkedList_slot(Database_entities(self),
                                                      (u32) entityIndex);
     Struct *schema = entity == nullptr ? nullptr : DbEntity_schema(entity);
-    ChunkedList *rows = entity == nullptr ? nullptr : DbEntity_rows(entity);
-    if (entity == nullptr || schema == nullptr || rows == nullptr) {
+    ChunkedList rows = entity == nullptr ? ChunkedList_zero() : DbEntity_rows(entity);
+    if (entity == nullptr || schema == nullptr || (!rows.pointer || rows.pointer == FREED)) {
         recordError(self, DATABASE_ABSENT, "queryInt32Range: entity unavailable");
         THROW("Database_queryInt32Range: entity unavailable");
-        return nullptr;
+        return DatabaseResult_null();
     }
     utf8 foldedField[REFLECT_FIELD_NAME_BYTES];
     if (!VariableSlot_foldName(fieldName, foldedField)) {
         recordError(self, DATABASE_INVALID, "queryInt32Range: invalid field name");
         THROW("Database_queryInt32Range: invalid field name");
-        return nullptr;
+        return DatabaseResult_null();
     }
     Field *matched = nullptr;
     u32 fieldCount = Struct_count(schema);
@@ -997,7 +1012,7 @@ DatabaseResult *Database_queryInt32Range(Database *self, string entityName,
             if (matched != nullptr) {
                 recordError(self, DATABASE_INVALID, "queryInt32Range: ambiguous field name");
                 THROW("Database_queryInt32Range: ambiguous field name");
-                return nullptr;
+                return DatabaseResult_null();
             }
             matched = candidate;
         }
@@ -1005,7 +1020,7 @@ DatabaseResult *Database_queryInt32Range(Database *self, string entityName,
     if (matched == nullptr) {
         recordError(self, DATABASE_ABSENT, "queryInt32Range: no such field");
         THROW("Database_queryInt32Range: no such field");
-        return nullptr;
+        return DatabaseResult_null();
     }
     u32 rowSize = Struct_getSize(schema);
     u32 offset = Field_getOffset(matched);
@@ -1014,22 +1029,22 @@ DatabaseResult *Database_queryInt32Range(Database *self, string entityName,
         fieldSize > rowSize - offset) {
         recordError(self, DATABASE_INVALID, "queryInt32Range: field is not a valid int32 span");
         THROW("Database_queryInt32Range: field is not a valid int32 span");
-        return nullptr;
+        return DatabaseResult_null();
     }
-    ChunkedList *selected = ChunkedList_3(ID_DB_DATABASE_ROW,
+    ChunkedList selected = ChunkedList_3(ID_DB_DATABASE_ROW,
         (u32) sizeof(any), Database_chunkBytes(self));
-    if (selected == nullptr) {
+    if (!selected.pointer || selected.pointer == FREED) {
         recordError(self, DATABASE_EXHAUSTED, "queryInt32Range: result allocation failed");
         THROW("Database_queryInt32Range: result allocation failed");
-        return nullptr;
+        return DatabaseResult_null();
     }
-    bool indexed = DbEntity_indexRecords(entity) != nullptr &&
+    bool indexed = (DbEntity_indexRecords(entity).pointer && DbEntity_indexRecords(entity).pointer != FREED) &&
         DbEntity_indexField(entity)[0] != '\0' &&
         string_equals(DbEntity_indexField(entity), foldedField);
     if (indexed && DbEntity_indexDirty(entity) != 0u)
         indexed = indexRebuild(self, entity);
     if (indexed) {
-        ChunkedList *indexRecords = DbEntity_indexRecords(entity);
+        ChunkedList indexRecords = DbEntity_indexRecords(entity);
         u32 records = ChunkedList_size(indexRecords);
         u32 low = 0u;
         u32 high = records;
@@ -1046,10 +1061,10 @@ DatabaseResult *Database_queryInt32Range(Database *self, string entityName,
                 break;
             u8 *selectedSlot = ChunkedList_addSlot(selected);
             if (selectedSlot == nullptr) {
-                ChunkedList_free(selected);
+                (discard) ChunkedList_free(selected);
                 recordError(self, DATABASE_EXHAUSTED, "queryInt32Range: result growth failed");
                 THROW("Database_queryInt32Range: result growth failed");
-                return nullptr;
+                return DatabaseResult_null();
             }
             *((any*) selectedSlot) = DbIndexRecord_row(record);
         }
@@ -1059,31 +1074,31 @@ DatabaseResult *Database_queryInt32Range(Database *self, string entityName,
             u8 *rowSlot = ChunkedList_slot(rows, i);
             any row = rowSlot == nullptr ? nullptr : *((any*) rowSlot);
             if (row == nullptr) {
-                ChunkedList_free(selected);
+                (discard) ChunkedList_free(selected);
                 recordError(self, DATABASE_CORRUPT, "queryInt32Range: null row slot");
                 THROW("Database_queryInt32Range: null row slot");
-                return nullptr;
+                return DatabaseResult_null();
             }
             i32 value = 0;
             memcpy(&value, (const u8*) row + offset, sizeof(value));
             if (value >= minimum && value <= maximum) {
                 u8 *selectedSlot = ChunkedList_addSlot(selected);
                 if (selectedSlot == nullptr) {
-                    ChunkedList_free(selected);
+                    (discard) ChunkedList_free(selected);
                     recordError(self, DATABASE_EXHAUSTED, "queryInt32Range: result growth failed");
                     THROW("Database_queryInt32Range: result growth failed");
-                    return nullptr;
+                    return DatabaseResult_null();
                 }
                 *((any*) selectedSlot) = row;
             }
         }
     }
-    DatabaseResult *result = DatabaseResult_2(selected, true);
-    if (result == nullptr) {
-        ChunkedList_free(selected);
+    DatabaseResult result = DatabaseResult_2(selected, true);
+    if ((!result.pointer || result.pointer == FREED)) {
+        (discard) ChunkedList_free(selected);
         recordError(self, DATABASE_EXHAUSTED, "queryInt32Range: cursor allocation failed");
         THROW("Database_queryInt32Range: cursor allocation failed");
-        return nullptr;
+        return DatabaseResult_null();
     }
     recordError(self, DATABASE_OK, "");
     return result;
@@ -1098,8 +1113,8 @@ DatabaseResult *Database_queryInt32Range(Database *self, string entityName,
  * single declaration point. Cold path. The definition outlives a row-list
  * replacement (a load drops the records and the next query rebuilds them).
  */
-i32 Database_indexBuild(Database *self, string entityName, string fieldName) {
-    if (self == nullptr || entityName == nullptr || fieldName == nullptr) {
+i32 Database_indexBuild(Database self, string entityName, string fieldName) {
+    if (!self.pointer || self.pointer == FREED || entityName == nullptr || fieldName == nullptr) {
         recordError(self, DATABASE_INVALID, "indexBuild: null or empty argument");
         THROW("Database_indexBuild: null or empty argument");
         return DATABASE_INVALID;
@@ -1120,7 +1135,7 @@ i32 Database_indexBuild(Database *self, string entityName, string fieldName) {
     }
     DbEntity *entity = (DbEntity*) ChunkedList_slot(Database_entities(self), (u32) entityIndex);
     Struct *schema = entity == nullptr ? nullptr : DbEntity_schema(entity);
-    if (entity == nullptr || schema == nullptr || DbEntity_rows(entity) == nullptr) {
+    if (entity == nullptr || schema == nullptr || (!DbEntity_rows(entity).pointer || DbEntity_rows(entity).pointer == FREED)) {
         recordError(self, DATABASE_ABSENT, "indexBuild: no such entity");
         THROW("Database_indexBuild: no such entity");
         return DATABASE_ABSENT;
@@ -1156,8 +1171,8 @@ i32 Database_indexBuild(Database *self, string entityName, string fieldName) {
  * declaration, not the records: after a load the records are dropped and the
  * next query rebuilds them, so the answer stays true meanwhile.
  */
-bool Database_indexed(const Database *self, string entityName, string fieldName) {
-    if (self == nullptr || entityName == nullptr || fieldName == nullptr)
+bool Database_indexed(Database self, string entityName, string fieldName) {
+    if (!self.pointer || self.pointer == FREED || entityName == nullptr || fieldName == nullptr)
         return false;
     utf8 foldedEntity[DB_ENTITY_NAME_BYTES];
     utf8 foldedField[REFLECT_FIELD_NAME_BYTES];
@@ -1180,10 +1195,10 @@ bool Database_indexed(const Database *self, string entityName, string fieldName)
  * struct to take the offset from. Read-only: it allocates nothing, disturbs no
  * index, and preserves prior state on every rejection.
  */
-DatabaseFieldSpan Database_fieldSpan(const Database *self, string entityName,
+DatabaseFieldSpan Database_fieldSpan(Database self, string entityName,
                                      string fieldName) {
     DatabaseFieldSpan span = { DATABASE_INVALID, 0u, 0u };
-    if (self == nullptr || entityName == nullptr || fieldName == nullptr) {
+    if (!self.pointer || self.pointer == FREED || entityName == nullptr || fieldName == nullptr) {
         THROW("Database_fieldSpan: null argument");
         return span;
     }
@@ -1225,16 +1240,16 @@ DatabaseFieldSpan Database_fieldSpan(const Database *self, string entityName,
 /**
  * Returns the latest Database error code, using DATABASE_INVALID for nullptr.
  */
-i32 Database_errorCode(const Database *self) {
-    return self ? Database_lastCode(self) : DATABASE_INVALID;
+i32 Database_errorCode(Database self) {
+    return (self.pointer && self.pointer != FREED) ? Database_lastCode(self) : DATABASE_INVALID;
 }
 
 /**
  * Copies the last error text into a bounded destination and returns copied
  * bytes, or -1 for invalid arguments; truncation is NUL-terminated.
  */
-i32 Database_lastError(const Database *self, utf8 *out, bytes outCap) {
-    if (self == nullptr || out == nullptr || outCap == 0u)
+i32 Database_lastError(Database self, utf8 *out, bytes outCap) {
+    if (!self.pointer || self.pointer == FREED || out == nullptr || outCap == 0u)
         return -1;
     string err = Database_lastErrorText(self);
     bytes len = strlen(err);
@@ -1283,7 +1298,7 @@ string Database_errorText(i32 code) {
  * Writes the full byte span, retrying i16 writes; returns false on a
  * non-progressing or failed write.
  */
-static bool writeAll(File *file, const_any src, bytes length) {
+static bool writeAll(File file, const_any src, bytes length) {
     const u8 *p = (const u8*) src;
     bytes done = 0u;
     while (done < length) {
@@ -1299,7 +1314,7 @@ static bool writeAll(File *file, const_any src, bytes length) {
  * Reads the requested byte span, retrying i16 reads; returns false on EOF or
  * a failed read before completion.
  */
-static bool readAll(File *file, any dest, bytes length) {
+static bool readAll(File file, any dest, bytes length) {
     u8 *p = (u8*) dest;
     bytes done = 0u;
     while (done < length) {
@@ -1315,8 +1330,8 @@ static bool readAll(File *file, any dest, bytes length) {
  * Flushes the File stream and fsyncs its OS handle before publication. This is
  * implemented for the macOS/POSIX floor; Windows durability is not provided.
  */
-static bool syncFile(File *file) {
-    if (file == nullptr || File_flush(file) != true)
+static bool syncFile(File file) {
+    if ((!file.pointer || file.pointer == FREED) || File_flush(file) != true)
         return false;
     FILE *handle = File_handle(file);
     if (handle == nullptr)
@@ -1325,7 +1340,7 @@ static bool syncFile(File *file) {
 }
 
 /** Checks payload records against registered, empty entities without mutation. */
-static i32 loadPayload(Database *self, const u8 *payload, bytes length,
+static i32 loadPayload(Database self, const u8 *payload, bytes length,
                            u32 entityCount) {
     bytes offset = 0u;
     for (u32 e = 0u; e < entityCount; e++) {
@@ -1346,8 +1361,8 @@ static i32 loadPayload(Database *self, const u8 *payload, bytes length,
             return DATABASE_ABSENT;
         DbEntity *entity = (DbEntity*) ChunkedList_slot(Database_entities(self), (u32) index);
         Struct *schema = entity == nullptr ? nullptr : DbEntity_schema(entity);
-        ChunkedList *rows = entity == nullptr ? nullptr : DbEntity_rows(entity);
-        if (entity == nullptr || schema == nullptr || rows == nullptr)
+        ChunkedList rows = entity == nullptr ? ChunkedList_zero() : DbEntity_rows(entity);
+        if (entity == nullptr || schema == nullptr || (!rows.pointer || rows.pointer == FREED))
             return DATABASE_ABSENT;
         if (Struct_getSize(schema) != record.stride)
             return DATABASE_INVALID;
@@ -1374,30 +1389,30 @@ static i32 loadPayload(Database *self, const u8 *payload, bytes length,
 }
 
 /** Frees every owned row in a temporary list and then releases the list. */
-static fn freeOwnedRows(ChunkedList *rows) {
-    if (rows == nullptr)
+static fn freeOwnedRows(ChunkedList rows) {
+    if ((!rows.pointer || rows.pointer == FREED))
         return;
     u32 count = ChunkedList_size(rows);
     for (u32 i = 0u; i < count; i++) {
         u8 *slot = ChunkedList_slot(rows, i);
         if (slot != nullptr)
-            Memory_free(*(any*) slot);
+            (discard) MemoryArena_free(Darkbase_arena(), *(any*) slot);
     }
-    ChunkedList_free(rows);
+    (discard) ChunkedList_free(rows);
 }
 
 /**
  * Builds every entity's rows off to the side, then swaps all lists only after
  * every allocation succeeds. Rejection leaves every target entity untouched.
  */
-static i32 loadCommit(Database *self, const u8 *payload, bytes length,
+static i32 loadCommit(Database self, const u8 *payload, bytes length,
                           u32 entityCount) {
     if (entityCount == 0u)
         return length == 0u ? DATABASE_OK : DATABASE_INVALID;
     if ((bytes) entityCount > SIZE_MAX / sizeof(DbLoadStage))
         return DATABASE_EXHAUSTED;
     bytes stageBytes = (bytes) entityCount * sizeof(DbLoadStage);
-    DbLoadStage *stages = (DbLoadStage*) Memory_alloc(0u, Darkbase_arena(), stageBytes);
+    DbLoadStage *stages = (DbLoadStage*) MemoryArena_alloc(Darkbase_arena(), 0u, stageBytes);
     if (stages == nullptr)
         return DATABASE_EXHAUSTED;
     memset(stages, 0, stageBytes);
@@ -1422,9 +1437,9 @@ static i32 loadCommit(Database *self, const u8 *payload, bytes length,
         if (status != DATABASE_OK)
             break;
 
-        ChunkedList *rows = ChunkedList_3(ID_DB_DATABASE_ROW,
+        ChunkedList rows = ChunkedList_3(ID_DB_DATABASE_ROW,
             (u32) sizeof(any), Database_chunkBytes(self));
-        if (rows == nullptr) {
+        if ((!rows.pointer || rows.pointer == FREED)) {
             status = DATABASE_EXHAUSTED;
             break;
         }
@@ -1436,7 +1451,7 @@ static i32 loadCommit(Database *self, const u8 *payload, bytes length,
             break;
         }
         for (u32 r = 0u; r < record.rowCount; r++) {
-            any copy = Memory_alloc(TYPE_DB_DATABASE_ROW_SINGLETON, Darkbase_arena(), record.stride);
+            any copy = MemoryArena_alloc(Darkbase_arena(), TYPE_DB_DATABASE_ROW_SINGLETON, record.stride);
             if (copy == nullptr) {
                 status = DATABASE_EXHAUSTED;
                 break;
@@ -1444,7 +1459,7 @@ static i32 loadCommit(Database *self, const u8 *payload, bytes length,
             memcpy(copy, payload + offset + (bytes) r * record.stride, record.stride);
             u8 *slot = ChunkedList_addSlot(rows);
             if (slot == nullptr) {
-                Memory_free(copy);
+                (discard) MemoryArena_free(Darkbase_arena(), copy);
                 status = DATABASE_EXHAUSTED;
                 break;
             }
@@ -1458,19 +1473,20 @@ static i32 loadCommit(Database *self, const u8 *payload, bytes length,
     if (status == DATABASE_OK) {
         for (u32 i = 0u; i < staged; i++) {
             DbEntity *entity = stages[i].entity;
-            ChunkedList *oldRows = DbEntity_rows(entity);
+            ChunkedList oldRows = DbEntity_rows(entity);
             DbEntity_setRows(entity, stages[i].rows);
             DbEntity_setOwned(entity, 1u);
-            stages[i].rows = nullptr;
-            ChunkedList_free(oldRows);
-            if (stages[i].indexRecords != nullptr) {
+            stages[i].rows = ChunkedList_zero();
+            if (oldRows.pointer && oldRows.pointer != FREED)
+                (discard) ChunkedList_free(oldRows);
+            if (stages[i].indexRecords.pointer && stages[i].indexRecords.pointer != FREED) {
                 indexDrop(entity);
                 memcpy(DbEntity_indexFieldMut(entity), stages[i].indexField,
                        sizeof(((DbEntity) {0}).indexField));
                 DbEntity_setIndexOffset(entity, stages[i].indexOffset);
                 DbEntity_setIndexDirty(entity, 0u);
                 DbEntity_setIndexRecords(entity, stages[i].indexRecords);
-                stages[i].indexRecords = nullptr;
+                stages[i].indexRecords = ChunkedList_zero();
             } else {
                 indexInvalidate(entity);
             }
@@ -1478,10 +1494,10 @@ static i32 loadCommit(Database *self, const u8 *payload, bytes length,
     }
     for (u32 i = 0u; i < staged; i++) {
         freeOwnedRows(stages[i].rows);
-        if (stages[i].indexRecords != nullptr)
-            ChunkedList_free(stages[i].indexRecords);
+        if (stages[i].indexRecords.pointer && stages[i].indexRecords.pointer != FREED)
+            (discard) ChunkedList_free(stages[i].indexRecords);
     }
-    Memory_free(stages);
+    (discard) MemoryArena_free(Darkbase_arena(), stages);
     return status;
 }
 
@@ -1489,14 +1505,14 @@ static i32 loadCommit(Database *self, const u8 *payload, bytes length,
  * Writes a CRC-protected native-endian snapshot to a temporary sibling, syncs
  * it, then renames it over the destination; failures preserve the old file.
  */
-i32 Database_save(Database *self, string path) {
-    if (self == nullptr || path == nullptr) {
+i32 Database_save(Database self, string path) {
+    if (!self.pointer || self.pointer == FREED || path == nullptr) {
         recordError(self, DATABASE_INVALID, "save: null database or path");
         THROW("Database_save: null database or path");
         return DATABASE_INVALID;
     }
     u32 entities = Database_entityCount(self);
-    ChunkedList *entityList = Database_entities(self);
+    ChunkedList entityList = Database_entities(self);
     u64 rowTotal = 0u;
     for (u32 i = 0u; i < entities; i++) {
         DbEntity *entity = (DbEntity*) ChunkedList_slot(entityList, i);
@@ -1506,8 +1522,8 @@ i32 Database_save(Database *self, string path) {
             THROW("Database_save: entity has no row stride");
             return DATABASE_INVALID;
         }
-        ChunkedList *rows = DbEntity_rows(entity);
-        rowTotal += rows ? ChunkedList_size(rows) : 0u;
+        ChunkedList rows = DbEntity_rows(entity);
+        rowTotal += (rows.pointer && rows.pointer != FREED) ? ChunkedList_size(rows) : 0u;
     }
     utf8 tmp[FILE_PATH_MAX + 32];
     i32 tmpLen = snprintf(tmp, sizeof(tmp), "%s.%lld.tmp", path, (i64) getpid());
@@ -1516,8 +1532,8 @@ i32 Database_save(Database *self, string path) {
         THROW("Database_save: path too long");
         return DATABASE_INVALID;
     }
-    File *file = File_open(tmp, FILE_MODE_WRITE | FILE_MODE_CREATE | FILE_MODE_TRUNCATE);
-    if (file == nullptr) {
+    File file = File_open(tmp, FILE_MODE_WRITE | FILE_MODE_CREATE | FILE_MODE_TRUNCATE);
+    if ((!file.pointer || file.pointer == FREED)) {
         recordError(self, DATABASE_INVALID, "save: cannot open temp file");
         THROW("Database_save: cannot open temp file");
         return DATABASE_INVALID;
@@ -1533,8 +1549,8 @@ i32 Database_save(Database *self, string path) {
     for (u32 i = 0u; ok && i < entities; i++) {
         DbEntity *entity = (DbEntity*) ChunkedList_slot(entityList, i);
         u32 stride = Struct_getSize(DbEntity_schema(entity));
-        ChunkedList *rows = DbEntity_rows(entity);
-        u32 count = rows ? ChunkedList_size(rows) : 0u;
+        ChunkedList rows = DbEntity_rows(entity);
+        u32 count = (rows.pointer && rows.pointer != FREED) ? ChunkedList_size(rows) : 0u;
         VexDbEntity record;
         memset(&record, 0, sizeof(record));
         memcpy(record.name, DbEntity_name(entity), DB_ENTITY_NAME_BYTES);
@@ -1558,7 +1574,7 @@ i32 Database_save(Database *self, string path) {
         ok = writeAll(file, &trailer, VEX_DB_TRAILER_BYTES);
     if (ok)
         ok = syncFile(file);
-    File_close(file);
+    (discard) File_close(file);
     if (!ok) {
         remove(tmp);
         recordError(self, DATABASE_EXHAUSTED, "save: write failed");
@@ -1579,14 +1595,14 @@ i32 Database_save(Database *self, string path) {
  * Validates a snapshot header, payload checksum, registered schemas, and empty
  * target entities before loading rows as Database-owned arena allocations.
  */
-i32 Database_load(Database *self, string path) {
-    if (self == nullptr || path == nullptr) {
+i32 Database_load(Database self, string path) {
+    if (!self.pointer || self.pointer == FREED || path == nullptr) {
         recordError(self, DATABASE_INVALID, "load: null database or path");
         THROW("Database_load: null database or path");
         return DATABASE_INVALID;
     }
-    File *file = File_open(path, FILE_MODE_READ);
-    if (file == nullptr) {
+    File file = File_open(path, FILE_MODE_READ);
+    if ((!file.pointer || file.pointer == FREED)) {
         recordError(self, DATABASE_INVALID, "load: cannot open file");
         THROW("Database_load: cannot open file");
         return DATABASE_INVALID;
@@ -1595,7 +1611,7 @@ i32 Database_load(Database *self, string path) {
     if (!readAll(file, &header, sizeof(header)) ||
         memcmp(header.magic, VEX_DB_MAGIC, 7u) != 0 ||
         header.version != VEX_DB_VERSION) {
-        File_close(file);
+        (discard) File_close(file);
         recordError(self, DATABASE_INVALID, "load: bad header");
         THROW("Database_load: bad header");
         return DATABASE_INVALID;
@@ -1603,23 +1619,23 @@ i32 Database_load(Database *self, string path) {
     i64 size = File_size(file);
     i64 payloadLen = size - (i64) VEX_DB_HEADER_BYTES - (i64) VEX_DB_TRAILER_BYTES;
     if (size < (i64) (VEX_DB_HEADER_BYTES + VEX_DB_TRAILER_BYTES) || payloadLen < 0) {
-        File_close(file);
+        (discard) File_close(file);
         recordError(self, DATABASE_INVALID, "load: truncated file");
         THROW("Database_load: truncated file");
         return DATABASE_INVALID;
     }
     u8 *payload = nullptr;
     if (payloadLen > 0) {
-        payload = (u8*) Memory_alloc(0u, Darkbase_arena(), (bytes) payloadLen);
+        payload = (u8*) MemoryArena_alloc(Darkbase_arena(), 0u, (bytes) payloadLen);
         if (payload == nullptr) {
-            File_close(file);
+            (discard) File_close(file);
             recordError(self, DATABASE_EXHAUSTED, "load: payload allocation failed");
             THROW("Database_load: payload allocation failed");
             return DATABASE_EXHAUSTED;
         }
         if (!readAll(file, payload, (bytes) payloadLen)) {
-            Memory_free(payload);
-            File_close(file);
+            (discard) MemoryArena_free(Darkbase_arena(), payload);
+            (discard) File_close(file);
             recordError(self, DATABASE_INVALID, "load: payload read failed");
             THROW("Database_load: payload read failed");
             return DATABASE_INVALID;
@@ -1627,10 +1643,10 @@ i32 Database_load(Database *self, string path) {
     }
     u32 trailer = 0u;
     bool haveTrailer = readAll(file, &trailer, VEX_DB_TRAILER_BYTES);
-    File_close(file);
+    (discard) File_close(file);
     if (!haveTrailer) {
         if (payload)
-            Memory_free(payload);
+            (discard) MemoryArena_free(Darkbase_arena(), payload);
         recordError(self, DATABASE_INVALID, "load: missing checksum");
         THROW("Database_load: missing checksum");
         return DATABASE_INVALID;
@@ -1638,7 +1654,7 @@ i32 Database_load(Database *self, string path) {
     u32 crc = Crc32_finalize(Crc32_update(CRC32_SEED, payload, (bytes) payloadLen));
     if (crc != trailer) {
         if (payload)
-            Memory_free(payload);
+            (discard) MemoryArena_free(Darkbase_arena(), payload);
         recordError(self, DATABASE_INVALID, "load: checksum mismatch");
         THROW("Database_load: checksum mismatch");
         return DATABASE_INVALID;
@@ -1647,7 +1663,7 @@ i32 Database_load(Database *self, string path) {
     if (status == DATABASE_OK)
         status = loadCommit(self, payload, (bytes) payloadLen, header.entityCount);
     if (payload)
-        Memory_free(payload);
+        (discard) MemoryArena_free(Darkbase_arena(), payload);
     if (status != DATABASE_OK) {
         recordError(self, status, "load: payload rejected");
         THROW("Database_load: payload rejected");
@@ -1658,17 +1674,17 @@ i32 Database_load(Database *self, string path) {
 }
 
 /** Serializes an explicit reflected catalog followed by entity row spans. */
-static u8 *databaseStoreCatalogBytes(Database *self, bytes *outLength) {
+static u8 *databaseStoreCatalogBytes(Database self, bytes *outLength) {
     if (outLength != nullptr)
         *outLength = 0u;
     u32 entityCount = Database_entityCount(self);
-    ChunkedList *entityList = Database_entities(self);
+    ChunkedList entityList = Database_entities(self);
     bytes length = sizeof(DatabaseStoreCatalog);
     for (u32 e = 0u; e < entityCount; e++) {
         DbEntity *entity = (DbEntity*) ChunkedList_slot(entityList, e);
         Struct *schema = entity == nullptr ? nullptr : DbEntity_schema(entity);
-        ChunkedList *rows = entity == nullptr ? nullptr : DbEntity_rows(entity);
-        if (entity == nullptr || schema == nullptr || rows == nullptr)
+        ChunkedList rows = entity == nullptr ? ChunkedList_zero() : DbEntity_rows(entity);
+        if (entity == nullptr || schema == nullptr || (!rows.pointer || rows.pointer == FREED))
             return nullptr;
         u32 stride = Struct_getSize(schema);
         u32 count = ChunkedList_size(rows);
@@ -1677,7 +1693,7 @@ static u8 *databaseStoreCatalogBytes(Database *self, bytes *outLength) {
         bytes rowBytes = (bytes) count * stride;
         bool hasIndex = DbEntity_indexField(entity)[0] != '\0';
         if (hasIndex) {
-            if ((DbEntity_indexRecords(entity) == nullptr || DbEntity_indexDirty(entity) != 0u) &&
+            if (((!DbEntity_indexRecords(entity).pointer || DbEntity_indexRecords(entity).pointer == FREED) || DbEntity_indexDirty(entity) != 0u) &&
                 !indexRebuild(self, entity))
                 return nullptr;
             if (ChunkedList_size(DbEntity_indexRecords(entity)) != count)
@@ -1692,7 +1708,7 @@ static u8 *databaseStoreCatalogBytes(Database *self, bytes *outLength) {
             return nullptr;
         length += region;
     }
-    u8 *raw = (u8*) Memory_alloc(0u, Darkbase_arena(), length);
+    u8 *raw = (u8*) MemoryArena_alloc(Darkbase_arena(), 0u, length);
     if (raw == nullptr)
         return nullptr;
     DatabaseStoreCatalog catalog;
@@ -1705,18 +1721,18 @@ static u8 *databaseStoreCatalogBytes(Database *self, bytes *outLength) {
     for (u32 e = 0u; e < entityCount; e++) {
         DbEntity *entity = (DbEntity*) ChunkedList_slot(entityList, e);
         u32 stride = Struct_getSize(DbEntity_schema(entity));
-        ChunkedList *rows = DbEntity_rows(entity);
+        ChunkedList rows = DbEntity_rows(entity);
         u32 count = ChunkedList_size(rows);
         u32 indexCount = 0u;
         if (DbEntity_indexField(entity)[0] != '\0') {
-            if ((DbEntity_indexRecords(entity) == nullptr || DbEntity_indexDirty(entity) != 0u) &&
+            if (((!DbEntity_indexRecords(entity).pointer || DbEntity_indexRecords(entity).pointer == FREED) || DbEntity_indexDirty(entity) != 0u) &&
                 !indexRebuild(self, entity)) {
-                Memory_free(raw);
+                (discard) MemoryArena_free(Darkbase_arena(), raw);
                 return nullptr;
             }
             indexCount = ChunkedList_size(DbEntity_indexRecords(entity));
             if (indexCount != count) {
-                Memory_free(raw);
+                (discard) MemoryArena_free(Darkbase_arena(), raw);
                 return nullptr;
             }
         }
@@ -1734,13 +1750,13 @@ static u8 *databaseStoreCatalogBytes(Database *self, bytes *outLength) {
             u8 *slot = ChunkedList_slot(rows, r);
             any row = slot == nullptr ? nullptr : *((any*) slot);
             if (row == nullptr) {
-                Memory_free(raw);
+                (discard) MemoryArena_free(Darkbase_arena(), raw);
                 return nullptr;
             }
             memcpy(raw + offset, row, stride);
             offset += stride;
         }
-        ChunkedList *indexRecords = DbEntity_indexRecords(entity);
+        ChunkedList indexRecords = DbEntity_indexRecords(entity);
         for (u32 r = 0u; r < indexCount; r++) {
             DbIndexRecord *source = indexAt(indexRecords, r);
             DatabaseStoreIndexRecord entry;
@@ -1772,7 +1788,7 @@ static inline u32 DatabaseStoreRoot_reserved(const DatabaseStoreRoot *r)
 }
 
 /** Reads and validates the fixed catalog publication point. */
-static bool databaseStoreReadRoot(Store *store, u8 *pageBytes,
+static bool databaseStoreReadRoot(Store store, u8 *pageBytes,
                                   DatabaseStoreRoot *outRoot) {
     u32 length = 0u;
     u32 kind = 0u;
@@ -1789,15 +1805,15 @@ static bool databaseStoreReadRoot(Store *store, u8 *pageBytes,
 }
 
 /** Ensures a fresh Store has the fixed, empty root page at logical page id one. */
-static bool databaseStoreEnsureRoot(Store *store) {
+static bool databaseStoreEnsureRoot(Store store) {
     if (Store_pageCount(store) != 0u) {
         u32 pageSize = Store_pageSize(store);
-        u8 *pageBytes = (u8*) Memory_alloc(0u, Darkbase_arena(), pageSize);
+        u8 *pageBytes = (u8*) MemoryArena_alloc(Darkbase_arena(), 0u, pageSize);
         if (pageBytes == nullptr)
             return false;
         DatabaseStoreRoot existing;
         bool valid = databaseStoreReadRoot(store, pageBytes, &existing);
-        Memory_free(pageBytes);
+        (discard) MemoryArena_free(Darkbase_arena(), pageBytes);
         return valid;
     }
     DatabaseStoreRoot root;
@@ -1811,7 +1827,7 @@ static bool databaseStoreEnsureRoot(Store *store) {
 }
 
 /** Validates a Store catalog and atomically publishes owned row lists. */
-static i32 databaseStoreLoadCommit(Database *self, const u8 *data,
+static i32 databaseStoreLoadCommit(Database self, const u8 *data,
                                        bytes length) {
     if (length < sizeof(DatabaseStoreCatalog))
         return DATABASE_CORRUPT;
@@ -1841,8 +1857,8 @@ static i32 databaseStoreLoadCommit(Database *self, const u8 *data,
             return DATABASE_ABSENT;
         DbEntity *entity = (DbEntity*) ChunkedList_slot(Database_entities(self), (u32) index);
         Struct *schema = entity == nullptr ? nullptr : DbEntity_schema(entity);
-        ChunkedList *rows = entity == nullptr ? nullptr : DbEntity_rows(entity);
-        if (entity == nullptr || schema == nullptr || rows == nullptr)
+        ChunkedList rows = entity == nullptr ? ChunkedList_zero() : DbEntity_rows(entity);
+        if (entity == nullptr || schema == nullptr || (!rows.pointer || rows.pointer == FREED))
             return DATABASE_ABSENT;
         if (Struct_getSize(schema) != record.stride)
             return DATABASE_INVALID;
@@ -1899,7 +1915,7 @@ static i32 databaseStoreLoadCommit(Database *self, const u8 *data,
     if ((bytes) catalog.entityCount > SIZE_MAX / sizeof(DbLoadStage))
         return DATABASE_EXHAUSTED;
     bytes stageBytes = (bytes) catalog.entityCount * sizeof(DbLoadStage);
-    DbLoadStage *stages = (DbLoadStage*) Memory_alloc(0u, Darkbase_arena(), stageBytes);
+    DbLoadStage *stages = (DbLoadStage*) MemoryArena_alloc(Darkbase_arena(), 0u, stageBytes);
     if (stages == nullptr)
         return DATABASE_EXHAUSTED;
     memset(stages, 0, stageBytes);
@@ -1917,9 +1933,9 @@ static i32 databaseStoreLoadCommit(Database *self, const u8 *data,
             status = DATABASE_ABSENT;
             break;
         }
-        ChunkedList *rows = ChunkedList_3(ID_DB_DATABASE_ROW,
+        ChunkedList rows = ChunkedList_3(ID_DB_DATABASE_ROW,
             (u32) sizeof(any), Database_chunkBytes(self));
-        if (rows == nullptr) {
+        if ((!rows.pointer || rows.pointer == FREED)) {
             status = DATABASE_EXHAUSTED;
             break;
         }
@@ -1931,7 +1947,7 @@ static i32 databaseStoreLoadCommit(Database *self, const u8 *data,
             break;
         }
         for (u32 r = 0u; r < record.rowCount; r++) {
-            any copy = Memory_alloc(TYPE_DB_DATABASE_ROW_SINGLETON, Darkbase_arena(), record.stride);
+            any copy = MemoryArena_alloc(Darkbase_arena(), TYPE_DB_DATABASE_ROW_SINGLETON, record.stride);
             if (copy == nullptr) {
                 status = DATABASE_EXHAUSTED;
                 break;
@@ -1939,17 +1955,17 @@ static i32 databaseStoreLoadCommit(Database *self, const u8 *data,
             memcpy(copy, data + offset + (bytes) r * record.stride, record.stride);
             u8 *slot = ChunkedList_addSlot(rows);
             if (slot == nullptr) {
-                Memory_free(copy);
+                (discard) MemoryArena_free(Darkbase_arena(), copy);
                 status = DATABASE_EXHAUSTED;
                 break;
             }
             *((any*) slot) = copy;
         }
         if (status == DATABASE_OK && record.indexCount != 0u) {
-            ChunkedList *records = ChunkedList_3(ID_DB_DATABASE_ROW,
+            ChunkedList records = ChunkedList_3(ID_DB_DATABASE_ROW,
                 (u32) sizeof(DbIndexRecord), Database_chunkBytes(self));
-            if (records == nullptr || !ChunkedList_reserve(records, record.indexCount)) {
-                ChunkedList_free(records);
+            if ((!records.pointer || records.pointer == FREED) || !ChunkedList_reserve(records, record.indexCount)) {
+                (discard) ChunkedList_free(records);
                 status = DATABASE_EXHAUSTED;
                 break;
             }
@@ -1961,7 +1977,7 @@ static i32 databaseStoreLoadCommit(Database *self, const u8 *data,
                 u8 *rowSlot = ChunkedList_slot(rows, entry.rowIndex);
                 u8 *slot = rowSlot == nullptr ? nullptr : ChunkedList_addSlot(records);
                 if (slot == nullptr) {
-                    ChunkedList_free(records);
+                    (discard) ChunkedList_free(records);
                     status = DATABASE_EXHAUSTED;
                     break;
                 }
@@ -1983,19 +1999,20 @@ static i32 databaseStoreLoadCommit(Database *self, const u8 *data,
     if (status == DATABASE_OK) {
         for (u32 i = 0u; i < staged; i++) {
             DbEntity *entity = stages[i].entity;
-            ChunkedList *oldRows = DbEntity_rows(entity);
+            ChunkedList oldRows = DbEntity_rows(entity);
             DbEntity_setRows(entity, stages[i].rows);
             DbEntity_setOwned(entity, 1u);
-            stages[i].rows = nullptr;
-            ChunkedList_free(oldRows);
-            if (stages[i].indexRecords != nullptr) {
+            stages[i].rows = ChunkedList_zero();
+            if (oldRows.pointer && oldRows.pointer != FREED)
+                (discard) ChunkedList_free(oldRows);
+            if (stages[i].indexRecords.pointer && stages[i].indexRecords.pointer != FREED) {
                 indexDrop(entity);
                 memcpy(DbEntity_indexFieldMut(entity), stages[i].indexField,
                        sizeof(((DbEntity) {0}).indexField));
                 DbEntity_setIndexOffset(entity, stages[i].indexOffset);
                 DbEntity_setIndexDirty(entity, 0u);
                 DbEntity_setIndexRecords(entity, stages[i].indexRecords);
-                stages[i].indexRecords = nullptr;
+                stages[i].indexRecords = ChunkedList_zero();
             } else {
                 indexInvalidate(entity);
             }
@@ -2003,16 +2020,16 @@ static i32 databaseStoreLoadCommit(Database *self, const u8 *data,
     }
     for (u32 i = 0u; i < staged; i++) {
         freeOwnedRows(stages[i].rows);
-        if (stages[i].indexRecords != nullptr)
-            ChunkedList_free(stages[i].indexRecords);
+        if (stages[i].indexRecords.pointer && stages[i].indexRecords.pointer != FREED)
+            (discard) ChunkedList_free(stages[i].indexRecords);
     }
-    Memory_free(stages);
+    (discard) MemoryArena_free(Darkbase_arena(), stages);
     return status;
 }
 
 /** Publishes page-chain bytes, then atomically replaces the root page. */
-i32 Database_saveStore(Database *self, Store *store) {
-    if (self == nullptr || store == nullptr || !Store_isOpen(store)) {
+i32 Database_saveStore(Database self, Store store) {
+    if (!self.pointer || self.pointer == FREED || (!store.pointer || store.pointer == FREED) || !Store_isOpen(store)) {
         recordError(self, DATABASE_INVALID, "saveStore: invalid database or closed store");
         THROW("Database_saveStore: invalid database or closed store");
         return DATABASE_INVALID;
@@ -2038,7 +2055,7 @@ i32 Database_saveStore(Database *self, Store *store) {
         bytes start = end > chunkCapacity ? end - chunkCapacity : 0u;
         u32 chunkBytes = (u32) (end - start);
         bytes payloadLength = sizeof(DatabaseStoreLink) + chunkBytes;
-        u8 *payload = (u8*) Memory_alloc(0u, Darkbase_arena(), payloadLength);
+        u8 *payload = (u8*) MemoryArena_alloc(Darkbase_arena(), 0u, payloadLength);
         if (payload == nullptr) {
             ok = false;
             break;
@@ -2049,7 +2066,7 @@ i32 Database_saveStore(Database *self, Store *store) {
         u32 pageId = 0u;
         StoreCode added = Store_add(store, PAGE_KIND_LEAF, payload,
                                     (u32) payloadLength, &pageId);
-        Memory_free(payload);
+        (discard) MemoryArena_free(Darkbase_arena(), payload);
         if (added != STORE_OK) {
             ok = false;
             break;
@@ -2058,7 +2075,7 @@ i32 Database_saveStore(Database *self, Store *store) {
         end = start;
     }
     if (!ok) {
-        Memory_free(raw);
+        (discard) MemoryArena_free(Darkbase_arena(), raw);
         recordError(self, DATABASE_IO, "saveStore: data-page write failed before publication");
         THROW("Database_saveStore: data-page write failed before publication");
         return DATABASE_IO;
@@ -2072,7 +2089,7 @@ i32 Database_saveStore(Database *self, Store *store) {
     root.crc = Crc32_finalize(Crc32_update(CRC32_SEED, raw, length));
     bool published = Store_page_write(store, DATABASE_STORE_ROOT_ID, PAGE_KIND_CATALOG,
         (const u8*) &root, (u32) sizeof(root)) == STORE_OK;
-    Memory_free(raw);
+    (discard) MemoryArena_free(Darkbase_arena(), raw);
     if (!published) {
         recordError(self, DATABASE_IO, "saveStore: root publication failed; reopen to resolve");
         THROW("Database_saveStore: root publication failed; reopen to resolve");
@@ -2083,14 +2100,14 @@ i32 Database_saveStore(Database *self, Store *store) {
 }
 
 /** Loads the root-selected page chain, validates bytes, then stages rows atomically. */
-i32 Database_loadStore(Database *self, Store *store) {
-    if (self == nullptr || store == nullptr || !Store_isOpen(store)) {
+i32 Database_loadStore(Database self, Store store) {
+    if (!self.pointer || self.pointer == FREED || (!store.pointer || store.pointer == FREED) || !Store_isOpen(store)) {
         recordError(self, DATABASE_INVALID, "loadStore: invalid database or closed store");
         THROW("Database_loadStore: invalid database or closed store");
         return DATABASE_INVALID;
     }
     u32 pageSize = Store_pageSize(store);
-    u8 *pageBytes = (u8*) Memory_alloc(0u, Darkbase_arena(), pageSize);
+    u8 *pageBytes = (u8*) MemoryArena_alloc(Darkbase_arena(), 0u, pageSize);
     if (pageBytes == nullptr) {
         recordError(self, DATABASE_EXHAUSTED, "loadStore: page buffer allocation failed");
         THROW("Database_loadStore: page buffer allocation failed");
@@ -2104,15 +2121,15 @@ i32 Database_loadStore(Database *self, Store *store) {
         (bytes) (pageCount - 1u) * chunkCapacity : 0u;
     if (!rootOk || root.length == 0u || (u64) (bytes) root.length != root.length ||
         root.length > maxCatalogBytes) {
-        Memory_free(pageBytes);
+        (discard) MemoryArena_free(Darkbase_arena(), pageBytes);
         recordError(self, DATABASE_CORRUPT, "loadStore: root page is absent or invalid");
         THROW("Database_loadStore: root page is absent or invalid");
         return DATABASE_CORRUPT;
     }
     bytes length = (bytes) root.length;
-    u8 *raw = (u8*) Memory_alloc(0u, Darkbase_arena(), length);
+    u8 *raw = (u8*) MemoryArena_alloc(Darkbase_arena(), 0u, length);
     if (raw == nullptr) {
-        Memory_free(pageBytes);
+        (discard) MemoryArena_free(Darkbase_arena(), pageBytes);
         recordError(self, DATABASE_EXHAUSTED, "loadStore: snapshot buffer allocation failed");
         THROW("Database_loadStore: snapshot buffer allocation failed");
         return DATABASE_EXHAUSTED;
@@ -2150,15 +2167,15 @@ i32 Database_loadStore(Database *self, Store *store) {
     }
     valid = valid && offset == length && pageId == 0u &&
         Crc32_finalize(Crc32_update(CRC32_SEED, raw, length)) == root.crc;
-    Memory_free(pageBytes);
+    (discard) MemoryArena_free(Darkbase_arena(), pageBytes);
     if (!valid) {
-        Memory_free(raw);
+        (discard) MemoryArena_free(Darkbase_arena(), raw);
         recordError(self, DATABASE_CORRUPT, "loadStore: page chain or snapshot checksum rejected");
         THROW("Database_loadStore: page chain or snapshot checksum rejected");
         return DATABASE_CORRUPT;
     }
     i32 status = databaseStoreLoadCommit(self, raw, length);
-    Memory_free(raw);
+    (discard) MemoryArena_free(Darkbase_arena(), raw);
     if (status != DATABASE_OK) {
         recordError(self, status, "loadStore: registered schemas rejected snapshot");
         THROW("Database_loadStore: registered schemas rejected snapshot");
@@ -2169,11 +2186,11 @@ i32 Database_loadStore(Database *self, Store *store) {
 }
 
 /** Reads one validated persisted entity descriptor as an owned value record. */
-DatabaseCatalogEntry Database_storeCatalogEntry(Store *store, u32 wantedIndex) {
+DatabaseCatalogEntry Database_storeCatalogEntry(Store store, u32 wantedIndex) {
     DatabaseCatalogEntry result;
     memset(&result, 0, sizeof(result));
     result.code = DATABASE_INVALID;
-    if (store == nullptr || !Store_isOpen(store)) {
+    if ((!store.pointer || store.pointer == FREED) || !Store_isOpen(store)) {
         THROW("Database_storeCatalogEntry: invalid or closed store");
         return result;
     }
@@ -2182,7 +2199,7 @@ DatabaseCatalogEntry Database_storeCatalogEntry(Store *store, u32 wantedIndex) {
     bytes chunkCapacity = (bytes) pageSize - PAGE_HEADER_BYTES -
         sizeof(DatabaseStoreLink);
     bytes maxBytes = pageCount > 1u ? (bytes) (pageCount - 1u) * chunkCapacity : 0u;
-    u8 *pageBytes = (u8*) Memory_alloc(0u, Darkbase_arena(), pageSize);
+    u8 *pageBytes = (u8*) MemoryArena_alloc(Darkbase_arena(), 0u, pageSize);
     if (pageBytes == nullptr) {
         result.code = DATABASE_EXHAUSTED;
         THROW("Database_storeCatalogEntry: page buffer allocation failed");
@@ -2192,15 +2209,15 @@ DatabaseCatalogEntry Database_storeCatalogEntry(Store *store, u32 wantedIndex) {
     bool rootValid = databaseStoreReadRoot(store, pageBytes, &root);
     if (!rootValid || root.length == 0u ||
         (u64) (bytes) root.length != root.length || root.length > maxBytes) {
-        Memory_free(pageBytes);
+        (discard) MemoryArena_free(Darkbase_arena(), pageBytes);
         result.code = DATABASE_CORRUPT;
         THROW("Database_storeCatalogEntry: root page is absent or invalid");
         return result;
     }
     bytes length = (bytes) root.length;
-    u8 *raw = (u8*) Memory_alloc(0u, Darkbase_arena(), length);
+    u8 *raw = (u8*) MemoryArena_alloc(Darkbase_arena(), 0u, length);
     if (raw == nullptr) {
-        Memory_free(pageBytes);
+        (discard) MemoryArena_free(Darkbase_arena(), pageBytes);
         result.code = DATABASE_EXHAUSTED;
         THROW("Database_storeCatalogEntry: catalog allocation failed");
         return result;
@@ -2235,11 +2252,11 @@ DatabaseCatalogEntry Database_storeCatalogEntry(Store *store, u32 wantedIndex) {
         offset += link.chunkBytes;
         pageId = link.nextPage;
     }
-    Memory_free(pageBytes);
+    (discard) MemoryArena_free(Darkbase_arena(), pageBytes);
     valid = valid && offset == length && pageId == 0u &&
         Crc32_finalize(Crc32_update(CRC32_SEED, raw, length)) == root.crc;
     if (!valid || length < sizeof(DatabaseStoreCatalog)) {
-        Memory_free(raw);
+        (discard) MemoryArena_free(Darkbase_arena(), raw);
         result.code = DATABASE_CORRUPT;
         THROW("Database_storeCatalogEntry: page chain or checksum rejected");
         return result;
@@ -2250,7 +2267,7 @@ DatabaseCatalogEntry Database_storeCatalogEntry(Store *store, u32 wantedIndex) {
             sizeof(catalog.magic)) != 0 || catalog.version != DATABASE_STORE_VERSION ||
         (bytes) catalog.entityCount > (length - sizeof(catalog)) /
             sizeof(DatabaseStoreEntity)) {
-        Memory_free(raw);
+        (discard) MemoryArena_free(Darkbase_arena(), raw);
         result.code = DATABASE_CORRUPT;
         THROW("Database_storeCatalogEntry: catalog header rejected");
         return result;
@@ -2299,7 +2316,7 @@ DatabaseCatalogEntry Database_storeCatalogEntry(Store *store, u32 wantedIndex) {
         recordOffset += rowBytes + indexBytes;
     }
     valid = valid && recordOffset == length;
-    Memory_free(raw);
+    (discard) MemoryArena_free(Darkbase_arena(), raw);
     if (!valid) {
         memset(&result, 0, sizeof(result));
         result.code = DATABASE_CORRUPT;
@@ -2322,12 +2339,12 @@ DatabaseCatalogEntry Database_storeCatalogEntry(Store *store, u32 wantedIndex) {
  * Formats a bounded value summary of the Database; null self formats as
  * "nullptr" and reports truncation through outTruncated when supplied.
  */
-fn Database_toString(const Database *self, utf8 *dest, bytes cap, bool *outTruncated) {
+fn Database_toString(Database self, utf8 *dest, bytes cap, bool *outTruncated) {
     if (outTruncated)
         *outTruncated = false;
     if (dest == nullptr || cap == 0u)
         return;
-    if (self == nullptr) {
+    if (!self.pointer || self.pointer == FREED) {
         snprintf(dest, cap, "nullptr");
         return;
     }
@@ -2342,17 +2359,17 @@ fn Database_toString(const Database *self, utf8 *dest, bytes cap, bool *outTrunc
  * Formats the Database's own fields into a bounded structure summary; null
  * self formats as "nullptr" and reports truncation when possible.
  */
-fn Database_toStringStruct(const Database *self, utf8 *dest, bytes cap, bool *outTruncated) {
+fn Database_toStringStruct(Database self, utf8 *dest, bytes cap, bool *outTruncated) {
     if (outTruncated)
         *outTruncated = false;
     if (dest == nullptr || cap == 0u)
         return;
-    if (self == nullptr) {
+    if (!self.pointer || self.pointer == FREED) {
         snprintf(dest, cap, "nullptr");
         return;
     }
     i32 written = snprintf(dest, cap, "Database { entities=0x%llx, entityCount=%u, chunkBytes=%u, lastCode=%d }",
-                           (u64) (pointer) Database_entities(self), Database_entityCount(self),
+                           (u64) (pointer) Database_entities(self).pointer, Database_entityCount(self),
                            Database_chunkBytes(self), Database_lastCode(self));
     if (written < 0 || (bytes) written >= cap) {
         if (outTruncated)

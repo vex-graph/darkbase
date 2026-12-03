@@ -1,5 +1,6 @@
 #include "vex.h"
-#include "service/service.h"
+#include "service/service_internal.h"
+#include "re/type/re_type.h"
 
 #include "database/database.h"
 #include "io/file/file.h"
@@ -37,7 +38,7 @@
 /** ========================================================================
  * CLASS: HeadlessService (service/service.c)
  * STRUCT FIELDS (Mirroring service/service.c)
- *   Database *database            service-owned R3 store
+ *   Database database            service-owned R3 store
  *   Struct *adminSchema           service-owned schema, kept alive through DB free
  *   utf8 databasePath[1024]       private file path copied at construction
  *   HeadlessSecretStoreFn store   borrowed secure-secret write callback
@@ -73,20 +74,6 @@
  * projections or diagnostics. ======================================================================== */
 
 
-struct HeadlessService {
-    Database *database;
-    Struct *adminSchema;
-    utf8 databasePath[FILE_PATH_MAX];
-    HeadlessSecretStoreFn store;
-    HeadlessSecretLoadFn load;
-    HeadlessSecretRemoveFn remove;
-    ;;WHAT(any)
-    any context;
-    bool started;
-    bool adminAuthenticated;
-    bool acceptRequests;
-    u32 passwordIterations;
-};
 
 ;;GETTER
 static inline const u8 *HeadlessAdminRecord_passwordSalt(const HeadlessAdminRecord *r)
@@ -117,113 +104,139 @@ static inline u64 HeadlessAdminRecord_lastTotpStep(const HeadlessAdminRecord *r)
     return (*r).lastTotpStep;
 }
 ;;GETTER
-static inline Database *HeadlessService_database(const HeadlessService *self)
+static inline Database HeadlessService_database(HeadlessService self)
 {
-    return (*self).database;
+    HeadlessServiceData *d = self.pointer;
+    return (*d).database;
 }
 ;;SETTER
-static inline fn HeadlessService_setDatabase(HeadlessService *self, Database *db)
+static inline fn HeadlessService_setDatabase(HeadlessService self, Database db)
 {
-    (*self).database = db;
+    HeadlessServiceData *d = self.pointer;
+    (*d).database = db;
 }
 ;;GETTER
-static inline Struct *HeadlessService_adminSchema(const HeadlessService *self)
+static inline Struct *HeadlessService_adminSchema(HeadlessService self)
 {
-    return (*self).adminSchema;
+    HeadlessServiceData *d = self.pointer;
+    return (*d).adminSchema;
 }
 ;;SETTER
-static inline fn HeadlessService_setAdminSchema(HeadlessService *self, Struct *s)
+static inline fn HeadlessService_setAdminSchema(HeadlessService self, Struct *s)
 {
-    (*self).adminSchema = s;
+    HeadlessServiceData *d = self.pointer;
+    (*d).adminSchema = s;
 }
 ;;GETTER
-static inline string HeadlessService_databasePath(const HeadlessService *self)
+static inline string HeadlessService_databasePath(HeadlessService self)
 {
-    return (*self).databasePath;
+    HeadlessServiceData *d = self.pointer;
+    return (*d).databasePath;
 }
 ;;GETTER
-static inline utf8 *HeadlessService_databasePathMut(HeadlessService *self)
+static inline utf8 *HeadlessService_databasePathMut(HeadlessService self)
 {
-    return (*self).databasePath;
+    HeadlessServiceData *d = self.pointer;
+    return (*d).databasePath;
 }
 ;;GETTER
-static inline HeadlessSecretStoreFn HeadlessService_store(const HeadlessService *self)
+static inline HeadlessSecretStoreFn HeadlessService_store(HeadlessService self)
 {
-    return (*self).store;
+    HeadlessServiceData *d = self.pointer;
+    return (*d).store;
 }
 ;;SETTER
-static inline fn HeadlessService_setStore(HeadlessService *self, HeadlessSecretStoreFn s)
+static inline fn HeadlessService_setStore(HeadlessService self, HeadlessSecretStoreFn s)
 {
-    (*self).store = s;
+    HeadlessServiceData *d = self.pointer;
+    (*d).store = s;
 }
 ;;GETTER
-static inline HeadlessSecretLoadFn HeadlessService_load(const HeadlessService *self)
+static inline HeadlessSecretLoadFn HeadlessService_load(HeadlessService self)
 {
-    return (*self).load;
+    HeadlessServiceData *d = self.pointer;
+    return (*d).load;
 }
 ;;SETTER
-static inline fn HeadlessService_setLoad(HeadlessService *self, HeadlessSecretLoadFn l)
+static inline fn HeadlessService_setLoad(HeadlessService self, HeadlessSecretLoadFn l)
 {
-    (*self).load = l;
+    HeadlessServiceData *d = self.pointer;
+    (*d).load = l;
 }
 ;;GETTER
-static inline HeadlessSecretRemoveFn HeadlessService_remove(const HeadlessService *self)
+static inline HeadlessSecretRemoveFn HeadlessService_remove(HeadlessService self)
 {
-    return (*self).remove;
+    HeadlessServiceData *d = self.pointer;
+    return (*d).remove;
 }
 ;;SETTER
-static inline fn HeadlessService_setRemove(HeadlessService *self, HeadlessSecretRemoveFn r)
+static inline fn HeadlessService_setRemove(HeadlessService self, HeadlessSecretRemoveFn r)
 {
-    (*self).remove = r;
+    HeadlessServiceData *d = self.pointer;
+    (*d).remove = r;
 }
 ;;GETTER
-static inline any HeadlessService_context(const HeadlessService *self)
+static inline any HeadlessService_context(HeadlessService self)
 {
-    return (*self).context;
+    HeadlessServiceData *d = self.pointer;
+    return (*d).context;
 }
 ;;SETTER
-static inline fn HeadlessService_setContext(HeadlessService *self, any c)
+static inline fn HeadlessService_setContext(HeadlessService self, any c)
 {
-    (*self).context = c;
+    HeadlessServiceData *d = self.pointer;
+    (*d).context = c;
 }
 ;;GETTER
-static inline bool HeadlessService_started(const HeadlessService *self)
+static inline bool HeadlessService_started(HeadlessService self)
 {
-    return (*self).started;
+    HeadlessServiceData *d = self.pointer;
+    return (*d).started;
 }
 ;;SETTER
-static inline fn HeadlessService_setStarted(HeadlessService *self, bool s)
+static inline fn HeadlessService_setStarted(HeadlessService self, bool s)
 {
-    (*self).started = s;
+    HeadlessServiceData *d = self.pointer;
+    (*d).started = s;
 }
 ;;GETTER
-static inline bool HeadlessService_adminAuthenticated(const HeadlessService *self) {
-    return (*self).adminAuthenticated;
+static inline bool HeadlessService_adminAuthenticated(HeadlessService self)
+{
+    HeadlessServiceData *d = self.pointer;
+    return (*d).adminAuthenticated;
 }
 ;;SETTER
-static inline fn HeadlessService_setAdminAuthenticated(HeadlessService *self, bool a) {
-    (*self).adminAuthenticated = a;
+static inline fn HeadlessService_setAdminAuthenticated(HeadlessService self, bool a)
+{
+    HeadlessServiceData *d = self.pointer;
+    (*d).adminAuthenticated = a;
 }
 ;;GETTER
-static inline bool HeadlessService_acceptRequests(const HeadlessService *self)
+static inline bool HeadlessService_acceptRequests(HeadlessService self)
 {
-    return (*self).acceptRequests;
+    HeadlessServiceData *d = self.pointer;
+    return (*d).acceptRequests;
 }
 ;;SETTER
-static inline fn HeadlessService_setAcceptRequestsField(HeadlessService *self, bool a)
+static inline fn HeadlessService_setAcceptRequestsField(HeadlessService self, bool a)
 {
-    (*self).acceptRequests = a;
+    HeadlessServiceData *d = self.pointer;
+    (*d).acceptRequests = a;
 }
 ;;GETTER
-static inline u32 HeadlessService_passwordIterations(const HeadlessService *self) {
-    return (*self).passwordIterations;
+static inline u32 HeadlessService_passwordIterations(HeadlessService self)
+{
+    HeadlessServiceData *d = self.pointer;
+    return (*d).passwordIterations;
 }
 ;;SETTER
-static inline fn HeadlessService_setPasswordIterationsField(HeadlessService *self, u32 it) {
-    (*self).passwordIterations = it;
+static inline fn HeadlessService_setPasswordIterationsField(HeadlessService self, u32 it)
+{
+    HeadlessServiceData *d = self.pointer;
+    (*d).passwordIterations = it;
 }
 
-static bool persistRecord(HeadlessService *self, HeadlessAdminRecord *record,
+static bool persistRecord(HeadlessService self, HeadlessAdminRecord *record,
                           const HeadlessAdminRecord *replacement) {
     HeadlessAdminRecord previous = *record;
     *record = *replacement;
@@ -233,16 +246,16 @@ static bool persistRecord(HeadlessService *self, HeadlessAdminRecord *record,
     return false;
 }
 
-static HeadlessAdminRecord *adminRecord(HeadlessService *self) {
-    if (self == nullptr || !HeadlessService_started(self) || HeadlessService_database(self) == nullptr)
+static HeadlessAdminRecord *adminRecord(HeadlessService self) {
+    if (!self.pointer || self.pointer == FREED || !HeadlessService_started(self) || !HeadlessService_database(self).pointer)
         return nullptr;
     return (HeadlessAdminRecord*) Database_row(HeadlessService_database(self), HEADLESS_ADMIN_NAME, 0u);
 }
 
-static bool verifyPasswordTotp(HeadlessService *self, string password,
+static bool verifyPasswordTotp(HeadlessService self, string password,
                                u32 code, u64 unixTimeSeconds,
                                HeadlessAdminRecord *record, u64 *outAcceptedStep) {
-    if (self == nullptr || password == nullptr || record == nullptr || outAcceptedStep == nullptr)
+    if (!self.pointer || self.pointer == FREED || password == nullptr || record == nullptr || outAcceptedStep == nullptr)
         return false;
     u8 secret[HEADLESS_ADMIN_SECRET_BYTES];
     bytes secretLength = 0u;
@@ -266,16 +279,16 @@ static bool verifyPasswordTotp(HeadlessService *self, string password,
     return true;
 }
 
-static fn cleanup(HeadlessService *self) {
-    if (self == nullptr)
+static fn cleanup(HeadlessService self) {
+    if (!self.pointer || self.pointer == FREED)
         return;
     HeadlessService_setAcceptRequestsField(self, false);
     HeadlessService_setAdminAuthenticated(self, false);
     HeadlessService_setStarted(self, false);
-    Database *db = HeadlessService_database(self);
-    if (db != nullptr) {
-        Database_free(db);
-        HeadlessService_setDatabase(self, nullptr);
+    Database db = HeadlessService_database(self);
+    if (db.pointer && db.pointer != FREED) {
+        Database_free(&db);
+        HeadlessService_setDatabase(self, Database_null());
     }
     Struct *schema = HeadlessService_adminSchema(self);
     if (schema != nullptr) {
@@ -284,7 +297,7 @@ static fn cleanup(HeadlessService *self) {
     }
 }
 
-static bool bootstrap(HeadlessService *self, utf8 *outSetupSecret,
+static bool bootstrap(HeadlessService self, utf8 *outSetupSecret,
                       bytes secretCapacity, bytes *outSecretLength) {
     if (outSecretLength != nullptr)
         *outSecretLength = 0u;
@@ -301,10 +314,11 @@ static bool bootstrap(HeadlessService *self, utf8 *outSetupSecret,
     u8 salt[HEADLESS_SALT_BYTES];
     utf8 encoded[40];
     bool truncated = false;
-    SecureRandom *random = SecureRandom_0();
-    bool generated = random != nullptr && SecureRandom_bytes(random, secret, sizeof secret) &&
+    SecureRandom random = SecureRandom_0();
+    bool generated = random.pointer != nullptr && SecureRandom_bytes(random, secret, sizeof secret) &&
         Password_generateSalt(salt, sizeof salt);
-    SecureRandom_free(random);
+    if (random.pointer && random.pointer != FREED)
+        (discard) SecureRandom_free(random);
     if (!generated || !Base32_encode(secret, sizeof secret, encoded, sizeof encoded, &truncated)) {
         memset(secret, 0, sizeof secret);
         memset(salt, 0, sizeof salt);
@@ -337,7 +351,7 @@ static bool bootstrap(HeadlessService *self, utf8 *outSetupSecret,
         return false;
     }
     memset(secret, 0, sizeof secret);
-    Database *db = HeadlessService_database(self);
+    Database db = HeadlessService_database(self);
     if (Database_insertOwned(db, HEADLESS_ADMIN_NAME, &record, sizeof record) != 0 ||
         Database_save(db, HeadlessService_databasePath(self)) != DATABASE_OK) {
         if (!removeFn(HeadlessService_context(self), HEADLESS_ADMIN_SERVICE,
@@ -358,42 +372,48 @@ static bool bootstrap(HeadlessService *self, utf8 *outSetupSecret,
     return true;
 }
 
-HeadlessService *HeadlessService_0() {
-    HeadlessService *self = (HeadlessService*) Memory_alloc(0u, Darkbase_arena(), sizeof(HeadlessService));
-    if (self == nullptr)
-        return nullptr;
-    memset(self, 0, sizeof *self);
+HeadlessService HeadlessService_0() {
+    HeadlessServiceData *d = (HeadlessServiceData*) MemoryArena_alloc(Darkbase_arena(), TYPE_BYTE_ARRAY, sizeof(HeadlessServiceData));
+    if (d == nullptr)
+        return HeadlessService_null();
+    memset(d, 0, sizeof(*d));
+    HeadlessService self = HeadlessService_null();
+    self.id = TYPE_BYTE_ARRAY;
+    self.pointer = d;
     HeadlessService_setPasswordIterationsField(self, PASSWORD_ITERATIONS_DEFAULT);
     return self;
 }
 
-HeadlessService *HeadlessService_1(string databasePath) {
+HeadlessService HeadlessService_1(string databasePath) {
     if (databasePath == nullptr || strlen(databasePath) == 0u ||
         strlen(databasePath) >= FILE_PATH_MAX) {
         THROW("HeadlessService: invalid database path");
-        return nullptr;
+        return HeadlessService_null();
     }
-    HeadlessService *self = HeadlessService_0();
-    if (self == nullptr)
-        return nullptr;
+    HeadlessService self = HeadlessService_0();
+    if (!self.pointer)
+        return HeadlessService_null();
     memcpy(HeadlessService_databasePathMut(self), databasePath, strlen(databasePath) + 1u);
     return self;
 }
 
 fn HeadlessService_free(HeadlessService *self) {
-    if (self == nullptr)
+    if (!self)
         return;
-    cleanup(self);
-    Memory_free(self);
+    HeadlessService h = *self;
+    if (!h.pointer || h.pointer == FREED)
+        return;
+    cleanup(h);
+    (discard) Object_free(*self);
 }
 
-bool HeadlessService_start(HeadlessService *self, HeadlessSecretStoreFn store,
+bool HeadlessService_start(HeadlessService self, HeadlessSecretStoreFn store,
                            HeadlessSecretLoadFn load, HeadlessSecretRemoveFn remove,
                             any context, utf8 *outSetupSecret, bytes secretCapacity,
                            bytes *outSecretLength) {
     if (outSecretLength != nullptr)
         *outSecretLength = 0u;
-    if (self == nullptr || HeadlessService_started(self) ||
+    if (!self.pointer || self.pointer == FREED || HeadlessService_started(self) ||
         HeadlessService_databasePath(self)[0] == '\0' ||
         store == nullptr || load == nullptr || remove == nullptr) {
         THROW("HeadlessService_start: invalid or already-started service");
@@ -411,9 +431,9 @@ bool HeadlessService_start(HeadlessService *self, HeadlessSecretStoreFn store,
         return false;
     }
     Struct_setSize(schema, (u32) sizeof(HeadlessAdminRecord));
-    Database *db = Database();
+    Database db = Database();
     HeadlessService_setDatabase(self, db);
-    if (db == nullptr || Database_define(db, schema) < 0) {
+    if (!db.pointer || Database_define(db, schema) < 0) {
         cleanup(self);
         THROW("HeadlessService_start: database/schema initialization failed");
         return false;
@@ -447,7 +467,7 @@ bool HeadlessService_start(HeadlessService *self, HeadlessSecretStoreFn store,
     return true;
 }
 
-bool HeadlessService_adminLoginAt(HeadlessService *self, string username,
+bool HeadlessService_adminLoginAt(HeadlessService self, string username,
                                   string password, u32 totpCode,
                                   u64 unixTimeSeconds) {
     HeadlessAdminRecord *record = adminRecord(self);
@@ -471,7 +491,7 @@ bool HeadlessService_adminLoginAt(HeadlessService *self, string username,
     return true;
 }
 
-bool HeadlessService_adminLogin(HeadlessService *self, string username,
+bool HeadlessService_adminLogin(HeadlessService self, string username,
                                string password, u32 totpCode) {
     DateTime now = {0};
     DateTime_set(&now);
@@ -482,7 +502,7 @@ bool HeadlessService_adminLogin(HeadlessService *self, string username,
                                          (u64) millis / 1000u);
 }
 
-bool HeadlessService_changeAdminPasswordAt(HeadlessService *self,
+bool HeadlessService_changeAdminPasswordAt(HeadlessService self,
                                            string currentPassword,
                                            string newPassword, u32 totpCode,
                                            u64 unixTimeSeconds) {
@@ -521,7 +541,7 @@ bool HeadlessService_changeAdminPasswordAt(HeadlessService *self,
     return true;
 }
 
-bool HeadlessService_changeAdminPassword(HeadlessService *self,
+bool HeadlessService_changeAdminPassword(HeadlessService self,
                                         string currentPassword,
                                         string newPassword, u32 totpCode) {
     DateTime now = {0};
@@ -533,8 +553,8 @@ bool HeadlessService_changeAdminPassword(HeadlessService *self,
         totpCode, (u64) millis / 1000u);
 }
 
-bool HeadlessService_setPasswordIterations(HeadlessService *self, u32 iterations) {
-    if (self == nullptr || HeadlessService_started(self) || iterations < PASSWORD_ITERATIONS_MIN) {
+bool HeadlessService_setPasswordIterations(HeadlessService self, u32 iterations) {
+    if (!self.pointer || self.pointer == FREED || HeadlessService_started(self) || iterations < PASSWORD_ITERATIONS_MIN) {
         THROW("HeadlessService_setPasswordIterations: invalid service state or below policy minimum");
         return false;
     }
@@ -542,11 +562,11 @@ bool HeadlessService_setPasswordIterations(HeadlessService *self, u32 iterations
     return true;
 }
 
-u32 HeadlessService_getPasswordIterations(const HeadlessService *self) {
-    return self == nullptr ? 0u : HeadlessService_passwordIterations(self);
+u32 HeadlessService_getPasswordIterations(HeadlessService self) {
+    return (!self.pointer || self.pointer == FREED) ? 0u : HeadlessService_passwordIterations(self);
 }
 
-bool HeadlessService_setAcceptRequests(HeadlessService *self, bool accept) {
+bool HeadlessService_setAcceptRequests(HeadlessService self, bool accept) {
     HeadlessAdminRecord *record = adminRecord(self);
     if (record == nullptr) {
         THROW("HeadlessService_setAcceptRequests: service not started");
@@ -573,21 +593,21 @@ bool HeadlessService_setAcceptRequests(HeadlessService *self, bool accept) {
     return true;
 }
 
-bool HeadlessService_isAcceptingRequests(const HeadlessService *self) {
-    return self != nullptr && HeadlessService_started(self) && HeadlessService_acceptRequests(self);
+bool HeadlessService_isAcceptingRequests(HeadlessService self) {
+    return self.pointer && self.pointer != FREED && HeadlessService_started(self) && HeadlessService_acceptRequests(self);
 }
 
-bool HeadlessService_isRequestAllowed(const HeadlessService *self) {
+bool HeadlessService_isRequestAllowed(HeadlessService self) {
     return HeadlessService_isAcceptingRequests(self);
 }
 
-bool HeadlessService_toString(const HeadlessService *self, utf8 *dest, bytes cap,
+bool HeadlessService_toString(HeadlessService self, utf8 *dest, bytes cap,
                               bool *outTruncated) {
     if (outTruncated != nullptr)
         *outTruncated = false;
     if (dest == nullptr || cap == 0u)
         return false;
-    string value = self == nullptr ? "nullptr" :
+    string value = (!self.pointer || self.pointer == FREED) ? "nullptr" :
         (HeadlessService_started(self) ? "HeadlessService{started}" : "HeadlessService{closed}");
     bytes length = strlen(value);
     bytes copy = length < cap - 1u ? length : cap - 1u;
@@ -598,15 +618,15 @@ bool HeadlessService_toString(const HeadlessService *self, utf8 *dest, bytes cap
     return copy == length;
 }
 
-bool HeadlessService_toStringStruct(const HeadlessService *self, utf8 *dest, bytes cap,
+bool HeadlessService_toStringStruct(HeadlessService self, utf8 *dest, bytes cap,
                                     bool *outTruncated) {
     if (outTruncated != nullptr)
         *outTruncated = false;
     if (dest == nullptr || cap == 0u)
         return false;
-    i32 result = self == nullptr ? snprintf(dest, cap, "nullptr") : snprintf(dest, cap,
+    i32 result = (!self.pointer || self.pointer == FREED) ? snprintf(dest, cap, "nullptr") : snprintf(dest, cap,
         "HeadlessService{database:%s,adminSchema:%s,databasePathLength:%zu,store:%s,load:%s,remove:%s,context:%s,started:%s,adminAuthenticated:%s,acceptRequests:%s,passwordIterations:%u}",
-        HeadlessService_database(self) == nullptr ? "nullptr" : "Database",
+        !HeadlessService_database(self).pointer ? "nullptr" : "Database",
         HeadlessService_adminSchema(self) == nullptr ? "nullptr" : "Struct",
         strlen(HeadlessService_databasePath(self)), HeadlessService_store(self) == nullptr ? "nullptr" : "function",
         HeadlessService_load(self) == nullptr ? "nullptr" : "function",

@@ -95,9 +95,9 @@ static fn runVector(DarkbaseEdgeVector vec)
 {
     u8 storage[PAGE_SIZE_MIN];
     memset(storage, 0, sizeof(storage));
-    Page *page = Page_2(storage, PAGE_SIZE_MIN);
-    EDGE_CHECK(page != nullptr);
-    if (page != nullptr)
+    Page page = Page_2(storage, PAGE_SIZE_MIN);
+    EDGE_CHECK(page.pointer != nullptr);
+    if (page.pointer != nullptr)
     {
         u32 kinds[5] = {
             PAGE_KIND_FREE,
@@ -120,7 +120,7 @@ static fn runVector(DarkbaseEdgeVector vec)
             storage[4u] ^= 0x5Au;
             EDGE_CHECK(Page_verify(page) == PAGE_BAD_SEAL);
         }
-        Page_free(page);
+        Page_free(&page);
     }
 
     u8 encoded[128];
@@ -163,10 +163,10 @@ static fn runVector(DarkbaseEdgeVector vec)
     Modifier m = Modifier_parse(modSpecs[vec.storeKeyMode % 5u]);
     EDGE_CHECK(Modifier_code(m) == MODIFIER_OK);
 
-    Wal *closed = Wal_0();
-    EDGE_CHECK(closed != nullptr && !Wal_isOpen(closed));
+    Wal closed = Wal_0();
+    EDGE_CHECK(closed.pointer != nullptr && !Wal_isOpen(closed));
     EDGE_CHECK(Wal_append(closed, WAL_OP_INSERT, msgPayload, 4u, nullptr) == WAL_CLOSED);
-    Wal_free(closed);
+    Wal_free(&closed);
     u32 crc = Crc32_of(msgPayload, sizeof(msgPayload));
     EDGE_CHECK(crc != 0u);
 }
@@ -202,8 +202,8 @@ static fn tier2PoisonSweep()
     EDGE_CHECK(!Page_sizeValid(0u));
     EDGE_CHECK(!Page_sizeValid(255u));
     EDGE_CHECK(!Page_sizeValid(PAGE_SIZE_MAX + 1u));
-    EDGE_CHECK(Page_2(nullptr, PAGE_SIZE_MIN) == nullptr);
-    EDGE_CHECK(Page_verify(nullptr) == PAGE_INVALID);
+    EDGE_CHECK(Page_2(nullptr, PAGE_SIZE_MIN).pointer == nullptr);
+    EDGE_CHECK(Page_verify(Page_null()) == PAGE_INVALID);
     Page_free(nullptr);
 
     EDGE_CHECK(Crc32_of(nullptr, 0u) == 0u);
@@ -217,9 +217,9 @@ static fn tier2PoisonSweep()
     EDGE_CHECK(!HeadlessProtocol_isReady(&zero));
     EDGE_CHECK(HeadlessProtocol_getCode(nullptr) == HEADLESS_PROTOCOL_INVALID);
 
-    EDGE_CHECK(Wal_1(nullptr) == nullptr);
-    EDGE_CHECK(!Wal_isOpen(nullptr));
-    EDGE_CHECK(Wal_sequence(nullptr) == 0u);
+    EDGE_CHECK(Wal_1(nullptr).pointer == nullptr);
+    EDGE_CHECK(!Wal_isOpen(Wal_null()));
+    EDGE_CHECK(Wal_sequence(Wal_null()) == 0u);
     Wal_free(nullptr);
 }
 
