@@ -1965,22 +1965,22 @@ static i32 suite_wal() {
     Wal_free(badHeader);
 
     makePath();
-    Wal *final = Wal_1(path);
-    assert(final != nullptr);
+    Wal *finalWal = Wal_1(path);
+    assert(finalWal != nullptr);
     utf8 text[96];
     bool truncated = true;
-    assert(Wal_toString(final, text, sizeof text, &truncated));
+    assert(Wal_toString(finalWal, text, sizeof text, &truncated));
     assert(!truncated && string_contains(text, "Wal("));
     utf8 structText[1024];
-    assert(Wal_toStringStruct(final, structText, sizeof structText, &truncated));
+    assert(Wal_toStringStruct(finalWal, structText, sizeof structText, &truncated));
     assert(!truncated && string_contains(structText, "path="));
     assert(string_contains(structText, "baseSequence=") && string_contains(structText, "tailTorn="));
     utf8 tinyText[6];
     truncated = false;
-    assert(!Wal_toString(final, tinyText, sizeof tinyText, &truncated));
+    assert(!Wal_toString(finalWal, tinyText, sizeof tinyText, &truncated));
     assert(truncated);
-    assert(!Wal_toStringStruct(final, nullptr, 0u, nullptr));
-    Wal_free(final);
+    assert(!Wal_toStringStruct(finalWal, nullptr, 0u, nullptr));
+    Wal_free(finalWal);
     assert(unlink(path) == 0);
 
     regionCases();
